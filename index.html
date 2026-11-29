@@ -1184,6 +1184,15 @@
   <script>
     const STORAGE_KEY = 'lifeos_mark_m1_state_v4';
     const FB_CFG_KEY = 'lifeos_mark_m1_fb_cfg';
+    const DEFAULT_FB_CFG = {
+      apiKey: "AIzaSyBt814Nl-I8BDUsmkMJbkRPkH079dPYIFw",
+      authDomain: "lifeos-2f536.firebaseapp.com",
+      projectId: "lifeos-2f536",
+      storageBucket: "lifeos-2f536.firebasestorage.app",
+      messagingSenderId: "894185814967",
+      appId: "1:894185814967:web:8e8d06104304ede54f8632",
+      measurementId: "G-N79GL91S3T"
+    };
     const RANKS = [
       { minXp: 0, title: 'Recruit', badge: 'LVL 1' },
       { minXp: 300, title: 'S.H.I.E.L.D. Agent', badge: 'LVL 2' },
@@ -2780,8 +2789,7 @@
     async function autoReconnectFirebase() {
       try {
         const rawCfg = localStorage.getItem(FB_CFG_KEY);
-        if (!rawCfg) return;
-        const cfg = JSON.parse(rawCfg);
+        const cfg = rawCfg ? JSON.parse(rawCfg) : DEFAULT_FB_CFG;
         if (!cfg || !cfg.apiKey || !cfg.projectId) return;
 
         const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
@@ -2866,7 +2874,10 @@
     function initApp() {
       loadState();
       renderRgbPresets();
-      try { const savedCfg = localStorage.getItem(FB_CFG_KEY); if (savedCfg) document.getElementById('fbConfigInput').value = savedCfg; } catch (e) {}
+      try {
+        const savedCfg = localStorage.getItem(FB_CFG_KEY);
+        document.getElementById('fbConfigInput').value = savedCfg || JSON.stringify(DEFAULT_FB_CFG, null, 2);
+      } catch (e) {}
       renderAll();
       autoReconnectFirebase();
 
