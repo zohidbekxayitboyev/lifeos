@@ -1,0 +1,2790 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="neon-glass">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LifeOS Mark M1 — Stark &amp; M-Drive HUD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --accent-rgb: 16, 185, 129;
+      --accent-primary: rgb(16, 185, 129);
+      --accent-bright: #34d399;
+      --accent-deep: #047857;
+      --accent-readable: #34d399;
+      --accent-sec-rgb: 6, 182, 212;
+      --accent-tri-rgb: 132, 204, 22;
+      --accent-quad-rgb: 59, 130, 246;
+      --accent-text-on: #071014;
+      --bg-tint: #04070a;
+      --card-bg: rgba(10, 16, 22, 0.58);
+      --card-bg-hover: rgba(14, 22, 30, 0.72);
+      --card-blur: 20px;
+      --border-idle: rgba(var(--accent-rgb), 0.22);
+      --border-hover: rgba(var(--accent-rgb), 0.55);
+      --glow-strength: 1;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --surface-subtle: rgba(255, 255, 255, 0.045);
+      --header-bg: rgba(5, 10, 14, 0.78);
+      --modal-backdrop: rgba(2, 6, 10, 0.76);
+      --sticky-bg: rgba(9, 14, 20, 0.94);
+    }
+
+    html[data-theme="dark-glass"] {
+      --card-bg: rgba(18, 22, 29, 0.74);
+      --card-bg-hover: rgba(24, 30, 39, 0.86);
+      --card-blur: 16px;
+      --border-idle: rgba(255, 255, 255, 0.09);
+      --border-hover: rgba(var(--accent-rgb), 0.42);
+      --glow-strength: 0.4;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --surface-subtle: rgba(255, 255, 255, 0.04);
+      --header-bg: rgba(11, 14, 19, 0.84);
+      --sticky-bg: rgba(16, 20, 27, 0.96);
+    }
+
+    html[data-theme="light-glass"] {
+      --card-bg: rgba(255, 255, 255, 0.72);
+      --card-bg-hover: rgba(255, 255, 255, 0.9);
+      --card-blur: 20px;
+      --border-idle: rgba(var(--accent-rgb), 0.24);
+      --border-hover: rgba(var(--accent-rgb), 0.55);
+      --glow-strength: 0.22;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --surface-subtle: rgba(15, 23, 42, 0.05);
+      --header-bg: rgba(244, 248, 247, 0.84);
+      --modal-backdrop: rgba(15, 23, 42, 0.48);
+      --sticky-bg: rgba(248, 251, 250, 0.96);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-tint);
+      color: var(--text-primary);
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+      overflow-x: clip;
+      transition: background-color 0.3s ease, color 0.25s ease;
+    }
+
+    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Background Canvas: Engineering Grid + Ambient Orbs + Moon */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, rgba(var(--accent-rgb), 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(var(--accent-rgb), 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .ambient-orb {
+      position: fixed;
+      border-radius: 9999px;
+      filter: blur(110px);
+      pointer-events: none;
+      z-index: 0;
+      opacity: calc(0.18 + 0.16 * var(--glow-strength));
+      animation: driftOrb 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 420px; height: 420px; top: -110px; left: -90px; background: rgba(var(--accent-rgb), 0.55); }
+    .orb-2 { width: 380px; height: 380px; bottom: -100px; right: -80px; background: rgba(var(--accent-sec-rgb), 0.48); animation-delay: -6s; }
+    @keyframes driftOrb {
+      from { transform: translate(0, 0) scale(1); }
+      to { transform: translate(35px, 25px) scale(1.08); }
+    }
+    .moon-backdrop {
+      position: fixed;
+      top: 72px;
+      right: 26px;
+      width: 170px;
+      height: 170px;
+      pointer-events: none;
+      z-index: 0;
+      opacity: calc(0.28 + 0.25 * var(--glow-strength));
+    }
+
+    /* Spatial Frosted Glass Cards */
+    .hud-header {
+      background: var(--header-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--border-idle);
+    }
+    .hud-card {
+      position: relative;
+      background: var(--card-bg);
+      backdrop-filter: blur(var(--card-blur));
+      -webkit-backdrop-filter: blur(var(--card-blur));
+      border: 1px solid var(--border-idle);
+      border-top-color: rgba(255, 255, 255, 0.1);
+      border-radius: 20px;
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.45), 0 0 calc(26px * var(--glow-strength)) -14px rgba(var(--accent-rgb), 0.32);
+      transition: border-color 0.25s ease, background-color 0.25s ease, transform 0.22s ease, box-shadow 0.25s ease;
+    }
+    .hud-card:hover {
+      border-color: var(--border-hover);
+      background: var(--card-bg-hover);
+    }
+    .hud-brackets::before, .hud-brackets::after {
+      content: "";
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      pointer-events: none;
+      border-color: rgba(var(--accent-rgb), 0.5);
+    }
+    .hud-brackets::before { top: 8px; left: 8px; border-top: 1.5px solid; border-left: 1.5px solid; border-top-left-radius: 3px; }
+    .hud-brackets::after { bottom: 8px; right: 8px; border-bottom: 1.5px solid; border-right: 1.5px solid; border-bottom-right-radius: 3px; }
+
+    .telemetry-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      opacity: 0.48;
+    }
+
+    /* Dynamic Accent Utilities (Zero Hardcoded Greens) */
+    .accent-text { color: var(--accent-readable); }
+    .accent-bg-soft {
+      background: rgba(var(--accent-rgb), 0.14);
+      border: 1px solid rgba(var(--accent-rgb), 0.28);
+    }
+    .accent-bar {
+      background: linear-gradient(90deg, var(--accent-primary), rgba(var(--accent-sec-rgb), 0.95));
+      box-shadow: 0 0 calc(12px * var(--glow-strength)) rgba(var(--accent-rgb), 0.5);
+    }
+
+    .btn-accent {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--accent-primary), rgba(var(--accent-sec-rgb), 0.92));
+      color: var(--accent-text-on);
+      font-weight: 700;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px -6px rgba(var(--accent-rgb), 0.55);
+      transition: transform 0.16s ease, filter 0.2s ease;
+    }
+    .btn-accent:hover { transform: translateY(-1px); filter: brightness(1.06); }
+    .btn-accent:active { transform: translateY(0); }
+
+    .btn-glass {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-idle);
+      color: var(--text-primary);
+      border-radius: 12px;
+      transition: all 0.18s ease;
+    }
+    .btn-glass:hover {
+      border-color: var(--border-hover);
+      background: rgba(var(--accent-rgb), 0.11);
+      transform: translateY(-1px);
+    }
+
+    .btn-sos {
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.38);
+      color: #fb7185;
+      border-radius: 12px;
+      transition: all 0.18s ease;
+    }
+    html[data-theme="light-glass"] .btn-sos { color: #be123c; background: rgba(244, 63, 94, 0.1); }
+    .btn-sos:hover { background: rgba(244, 63, 94, 0.22); transform: translateY(-1px); }
+
+    .nav-pill {
+      border-radius: 12px;
+      color: var(--text-secondary);
+      transition: all 0.2s ease;
+    }
+    .nav-pill:hover { color: var(--text-primary); }
+    .nav-pill.active {
+      background: linear-gradient(135deg, var(--accent-primary), rgba(var(--accent-sec-rgb), 0.88));
+      color: var(--accent-text-on);
+      box-shadow: 0 4px 14px -4px rgba(var(--accent-rgb), 0.55);
+    }
+
+    .hud-input {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-idle);
+      color: var(--text-primary);
+      border-radius: 12px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hud-input:focus {
+      border-color: var(--accent-primary);
+      box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
+    }
+
+    /* Habit Grid & Sticky Columns */
+    .habit-table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .sticky-left {
+      position: sticky;
+      left: 0;
+      z-index: 12;
+      background: var(--sticky-bg);
+      backdrop-filter: blur(12px);
+    }
+    .sticky-right {
+      position: sticky;
+      right: 0;
+      z-index: 11;
+      background: var(--sticky-bg);
+      backdrop-filter: blur(12px);
+    }
+    .habit-check {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      border: 1.5px solid var(--border-idle);
+      background: var(--surface-subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .habit-check:hover { border-color: var(--accent-primary); transform: scale(1.06); }
+    .habit-check.checked {
+      background: linear-gradient(135deg, var(--accent-primary), rgba(var(--accent-sec-rgb), 0.92));
+      border-color: transparent;
+      color: var(--accent-text-on);
+      box-shadow: 0 0 12px -2px rgba(var(--accent-rgb), 0.65);
+    }
+
+    /* Animations */
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .spin-slow { animation: spinSlow 24s linear infinite; transform-origin: center; }
+    @keyframes shakeHit {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      45% { transform: translateX(6px); }
+      70% { transform: translateX(-4px); }
+    }
+    .boss-shake { animation: shakeHit 0.34s ease; }
+
+    .spark {
+      position: fixed;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--accent-bright);
+      pointer-events: none;
+      z-index: 120;
+      animation: sparkFly 0.55s ease-out forwards;
+    }
+    @keyframes sparkFly {
+      to { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+    }
+    .float-coin {
+      position: fixed;
+      pointer-events: none;
+      z-index: 120;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--accent-readable);
+      animation: floatUp 0.85s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { transform: translate(-50%, 0); opacity: 1; }
+      100% { transform: translate(-50%, -36px); opacity: 0; }
+    }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: var(--modal-backdrop);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal-overlay > .hud-card {
+      max-height: 88dvh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Responsive Adaptation: Desktop + Samsung Galaxy S21 5G (360px) */
+    @media (max-width: 767px) {
+      main { padding-bottom: 72px !important; }
+      .moon-backdrop { width: 112px; height: 112px; top: 62px; right: 6px; opacity: calc(0.2 + 0.16 * var(--glow-strength)); }
+      .hud-card { border-radius: 16px; }
+    }
+    @media (max-width: 639px) {
+      .sticky-left {
+        min-width: 132px !important;
+        max-width: 144px;
+        box-shadow: 4px 0 12px -6px rgba(0, 0, 0, 0.55);
+      }
+      .sticky-right {
+        position: static !important;
+        backdrop-filter: none;
+        background: transparent;
+      }
+      .habit-check { width: 26px; height: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ambient Background Layers -->
+  <div class="bg-grid"></div>
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+  <svg class="moon-backdrop" viewBox="0 0 180 180" fill="none" aria-hidden="true">
+    <defs>
+      <radialGradient id="moonGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="var(--accent-bright)" stop-opacity="0.45" />
+        <stop offset="100%" stop-color="var(--accent-primary)" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <circle cx="95" cy="85" r="72" fill="url(#moonGlow)" />
+    <path d="M114 42a46 46 0 1 0 32 78 36 36 0 1 1-32-78Z" fill="rgba(var(--accent-rgb), 0.24)" stroke="rgba(var(--accent-rgb), 0.55)" stroke-width="1.4" />
+    <circle cx="42" cy="46" r="1.6" fill="var(--accent-bright)" opacity="0.7" />
+    <circle cx="144" cy="36" r="1.3" fill="var(--accent-bright)" opacity="0.55" />
+    <circle cx="62" cy="144" r="1.2" fill="var(--accent-bright)" opacity="0.5" />
+  </svg>
+
+  <!-- ==================== TOP STICKY GLASS HEADER ==================== -->
+  <header class="hud-header sticky top-0 z-40">
+    <div class="max-w-[1400px] mx-auto px-2.5 sm:px-5 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+      <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+        <button onclick="switchPage('dashboard')" class="flex items-center gap-2 text-left focus:outline-none min-w-0">
+          <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl accent-bg-soft flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="16" stroke="var(--accent-primary)" stroke-width="2" stroke-dasharray="6 4" />
+              <circle cx="20" cy="20" r="10" stroke="var(--accent-bright)" stroke-width="2" />
+              <polygon points="20,12 27,24 13,24" stroke="var(--accent-bright)" stroke-width="1.8" fill="rgba(var(--accent-rgb), 0.25)" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold tracking-tight text-sm sm:text-base leading-none">LifeOS</span>
+              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-md accent-bg-soft accent-text font-semibold">M1</span>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5 sm:mt-1">
+              <span id="hdrRankBadge" class="font-mono text-[10px] font-semibold accent-text truncate max-w-[130px] sm:max-w-none">LVL 2 • S.H.I.E.L.D. Agent</span>
+              <div class="hidden sm:block w-20 h-1.5 rounded-full overflow-hidden" style="background: var(--surface-subtle);">
+                <div id="hdrXpBar" class="h-full accent-bar rounded-full transition-all duration-500" style="width: 35%"></div>
+              </div>
+              <span id="hdrXpText" class="hidden xl:inline font-mono text-[10px] tabular-nums" style="color: var(--text-muted)">420 XP</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Desktop Segmented Navigation -->
+      <nav class="hidden md:flex items-center gap-1 p-1 rounded-2xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);" aria-label="Asosiy navigatsiya">
+        <button data-nav="dashboard" onclick="switchPage('dashboard')" class="nav-pill active px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5"><span>📊</span><span>Odatlar</span></button>
+        <button data-nav="tasks" onclick="switchPage('tasks')" class="nav-pill px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5"><span>✅</span><span>Vazifalar &amp; Notes</span></button>
+        <button data-nav="shop" onclick="switchPage('shop')" class="nav-pill px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5"><span>🎁</span><span>Do‘kon</span></button>
+        <button data-nav="settings" onclick="switchPage('settings')" class="nav-pill px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5"><span>⚙️</span><span>Sozlamalar</span></button>
+      </nav>
+
+      <!-- Live Telemetry Chips -->
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <button id="hdrEbPill" onclick="openEarlyBird()" class="hidden items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl accent-bg-soft text-[11px] sm:text-xs font-mono font-bold tabular-nums accent-text cursor-pointer" title="Early Bird uyg‘onish taymeri">
+          <span>🌅</span><span id="hdrEbText">10:00</span>
+        </button>
+        <button id="hdrTimerPill" onclick="jumpToStudyTimer()" class="hidden items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl accent-bg-soft text-[11px] sm:text-xs font-mono font-bold tabular-nums accent-text cursor-pointer" title="Faol dars taymeriga o‘tish">
+          <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full animate-pulse" style="background: var(--accent-primary);"></span>
+          <span id="hdrTimerText">00:00</span>
+        </button>
+        <button onclick="switchPage('shop')" id="hdrCoinsChip" class="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl border text-[11px] sm:text-xs font-mono font-bold tabular-nums" style="background: var(--surface-subtle); border-color: var(--border-idle);" title="Tangalar balansi">
+          <span>🪙</span><span id="hdrCoins">240</span>
+        </button>
+        <button onclick="switchPage('shop')" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-mono font-bold tabular-nums" style="background: var(--surface-subtle); border-color: var(--border-idle);" title="Vibranium Qalqonlar">
+          <span>🛡️</span><span id="hdrShields">1</span>
+        </button>
+        <div class="hidden lg:flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-mono font-semibold tabular-nums" style="background: var(--surface-subtle); border-color: var(--border-idle);" title="Lunar Streak">
+          <span>🌙</span><span id="hdrStreak">5 kun</span>
+        </div>
+        <button onclick="cycleGlassMode()" class="btn-glass px-2 py-1 sm:px-2.5 sm:py-1.5 text-xs font-semibold flex items-center gap-1" title="Oyna rejimini almashtirish">
+          <span id="hdrModeIcon">⚡</span><span id="hdrModeLabel" class="hidden sm:inline">Neon</span>
+        </button>
+        <button onclick="openModal('syncModal')" class="btn-glass px-2 py-1 sm:px-2.5 sm:py-1.5 text-xs font-semibold flex items-center gap-1" title="Bulutli sinxronizatsiya">
+          <span>☁️</span><span id="hdrSyncLabel" class="hidden xl:inline">Lokal</span>
+        </button>
+      </div>
+    </div>
+    <!-- Mobile Top Segmented Navigation (never blocked by bottom badges) -->
+    <nav class="md:hidden px-2.5 pb-2" aria-label="Mobil navigatsiya">
+      <div class="grid grid-cols-4 gap-1 p-1 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+        <button data-nav="dashboard" onclick="switchPage('dashboard')" class="nav-pill active py-1.5 px-1 flex items-center justify-center gap-1 text-[11px] font-semibold"><span>📊</span><span class="truncate">Odatlar</span></button>
+        <button data-nav="tasks" onclick="switchPage('tasks')" class="nav-pill py-1.5 px-1 flex items-center justify-center gap-1 text-[11px] font-semibold"><span>✅</span><span class="truncate">Vazifa</span></button>
+        <button data-nav="shop" onclick="switchPage('shop')" class="nav-pill py-1.5 px-1 flex items-center justify-center gap-1 text-[11px] font-semibold"><span>🎁</span><span class="truncate">Do‘kon</span></button>
+        <button data-nav="settings" onclick="switchPage('settings')" class="nav-pill py-1.5 px-1 flex items-center justify-center gap-1 text-[11px] font-semibold"><span>⚙️</span><span class="truncate">Sozlama</span></button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="relative z-10 max-w-[1400px] mx-auto px-2.5 sm:px-5 py-4 sm:py-6 space-y-4 sm:space-y-5">
+
+    <!-- ==================== PAGE 1: ODATLAR (DASHBOARD) ==================== -->
+    <section id="page-dashboard" class="space-y-4 sm:space-y-5">
+
+      <!-- ROW 1: HUD COMMAND STRIP -->
+      <div class="hud-card p-3 sm:p-4">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5">
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+            <button onclick="openLaunchControl()" class="btn-accent px-2.5 sm:px-3.5 py-2.5 sm:py-2 text-[11px] sm:text-sm flex items-center justify-center gap-1.5"><span>🏎️</span><span class="truncate">Launch (15m)</span></button>
+            <button onclick="openEarlyBird()" id="cmdEarlyBirdBtn" class="btn-glass px-2.5 sm:px-3.5 py-2.5 sm:py-2 text-[11px] sm:text-sm font-semibold flex items-center justify-center gap-1.5"><span>🌅</span><span id="cmdEarlyBirdLabel" class="truncate">Early Bird 2x</span></button>
+            <button onclick="openSosModal()" class="btn-sos px-2.5 sm:px-3.5 py-2.5 sm:py-2 text-[11px] sm:text-sm font-semibold flex items-center justify-center gap-1.5"><span>🚨</span><span class="truncate">SOS Protokol</span></button>
+            <button onclick="openTruthMirror()" class="btn-glass px-2.5 sm:px-3.5 py-2.5 sm:py-2 text-[11px] sm:text-sm font-semibold flex items-center justify-center gap-1.5"><span>📊</span><span class="truncate">Haqiqat Oynasi</span></button>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2 sm:ml-auto">
+            <div id="mDriveComboPill" class="w-full sm:w-auto justify-center px-3 py-1.5 rounded-xl border text-xs font-mono font-bold tabular-nums flex items-center gap-1.5" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <span>⚡</span><span id="mDriveComboText">COMBO 0/3</span>
+            </div>
+            <span class="telemetry-tag hidden xl:inline">SYS.ONLINE // HUD.M1</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 2: 12-COLUMN ANALYTICS BENTO -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <!-- BMW M-Cockpit Tachometer -->
+        <div class="hud-card hud-brackets lg:col-span-4 p-4 sm:p-6 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-bold tracking-tight flex items-center gap-1.5"><span>🏎️</span><span>M-Drive Tachometer</span></h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Kunlik va haftalik impuls</p>
+            </div>
+            <span id="bmwModePill" class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg accent-bg-soft accent-text">SPORT+</span>
+          </div>
+          <div class="flex items-center justify-center my-1">
+            <svg id="bmwTachSvg" class="w-full max-w-[270px] h-auto" viewBox="0 0 260 185" fill="none"></svg>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-2 border-t" style="border-color: var(--border-idle);">
+            <span style="color: var(--text-muted)">Uzatma: <strong id="bmwGearText" class="font-mono accent-text">M4</strong></span>
+            <span class="font-mono tabular-nums" style="color: var(--text-secondary)"><strong id="bmwRpmText">4,850</strong> RPM</span>
+          </div>
+        </div>
+
+        <!-- Iron Man Arc-Reactor -->
+        <div class="hud-card hud-brackets lg:col-span-3 p-4 sm:p-6 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-bold tracking-tight flex items-center gap-1.5"><span>⚡</span><span>Arc-Reactor</span></h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Oylik odat quvvati</p>
+            </div>
+            <span class="telemetry-tag">CORE.SYNC</span>
+          </div>
+          <div class="flex items-center justify-center my-1">
+            <svg id="arcReactorSvg" class="w-44 h-44" viewBox="0 0 200 200" fill="none"></svg>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-2 border-t" style="border-color: var(--border-idle);">
+            <span style="color: var(--text-muted)">Bajarildi</span>
+            <span id="arcCountsText" class="font-mono font-bold tabular-nums accent-text">0 / 0</span>
+          </div>
+        </div>
+
+        <!-- Jonli Analitika (Chart.js) -->
+        <div class="hud-card hud-brackets lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold tracking-tight flex items-center gap-1.5"><span>📈</span><span>Jonli Analitika</span></h2>
+              <p id="analyticsSubtitle" class="text-xs mt-0.5" style="color: var(--text-secondary)">Oylik bajarilish dinamikasi (%)</p>
+            </div>
+            <div class="flex items-center p-0.5 rounded-xl border text-[11px] font-semibold w-full sm:w-auto" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <button id="chartTabDaily" onclick="setAnalyticsMode('daily')" class="nav-pill active flex-1 sm:flex-initial px-2.5 py-1.5 sm:py-1">Kunlik</button>
+              <button id="chartTabWeekly" onclick="setAnalyticsMode('weekly')" class="nav-pill flex-1 sm:flex-initial px-2.5 py-1.5 sm:py-1">Haftalik</button>
+            </div>
+          </div>
+          <div class="relative flex-1 min-h-[195px] w-full overflow-hidden">
+            <canvas id="analyticsChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 3: STUDY TIMER & AUTO ANALYTICS -->
+      <div id="studyTimerSection" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="hud-card hud-brackets lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold flex items-center gap-1.5"><span>⏱️</span><span>Dars Taymeri</span></h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Har 5 daqiqa uchun +1 🪙 • +2 XP</p>
+            </div>
+            <span class="telemetry-tag">TIMER.LIVE</span>
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-[11px] font-semibold" style="color: var(--text-muted)">Fan yoki mavzu</label>
+            <input id="studySubjectInput" list="studySubjectList" class="hud-input w-full px-3 py-2 text-sm" placeholder="Masalan: Algorithms & Data Structures" />
+            <datalist id="studySubjectList">
+              <option value="Algorithms & Data Structures"></option>
+              <option value="Calculus 2"></option>
+              <option value="Ingliz tili"></option>
+              <option value="Web Dasturlash"></option>
+            </datalist>
+          </div>
+
+          <div class="py-3.5 sm:py-4 px-3 sm:px-4 rounded-2xl border text-center" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+            <div id="studyClockDisplay" class="font-mono text-3xl sm:text-5xl font-bold tracking-tight tabular-nums accent-text">00:00:00</div>
+            <div id="studyRewardPreview" class="text-[11px] sm:text-xs font-mono mt-1.5 tabular-nums" style="color: var(--text-muted)">Kutilayotgan mukofot: +0 🪙 • +0 XP</div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="studyStartBtn" onclick="toggleStudyTimer()" class="btn-accent flex-1 min-w-[130px] py-3 px-3 sm:px-4 text-xs sm:text-sm flex items-center justify-center gap-2"><span>▶</span><span>Darsni boshlash</span></button>
+            <button id="studyStopBtn" onclick="stopAndSaveStudy()" class="hidden btn-glass flex-1 sm:flex-initial min-w-[130px] py-3 px-3 sm:px-4 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5"><span>⏹</span><span>Tugatish &amp; Saqlash</span></button>
+            <button id="studyResetBtn" onclick="resetStudyTimer()" class="hidden btn-glass py-3 px-3 text-sm" title="Bekor qilish">✕</button>
+          </div>
+        </div>
+
+        <div class="hud-card lg:col-span-7 p-4 sm:p-6 flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm sm:text-base font-bold flex items-center gap-1.5"><span>📊</span><span>Avtomatik Dars Statistikasi</span></h2>
+            <span class="telemetry-tag">7-DAY LOG</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <div class="text-[11px]" style="color: var(--text-muted)">Bugun</div>
+              <div id="statStudyToday" class="font-mono text-sm sm:text-base font-bold tabular-nums accent-text mt-0.5">0d</div>
+            </div>
+            <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <div class="text-[11px]" style="color: var(--text-muted)">Shu hafta</div>
+              <div id="statStudyWeek" class="font-mono text-sm sm:text-base font-bold tabular-nums mt-0.5">0d</div>
+            </div>
+            <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <div class="text-[11px]" style="color: var(--text-muted)">Shu oy</div>
+              <div id="statStudyMonth" class="font-mono text-sm sm:text-base font-bold tabular-nums mt-0.5">0d</div>
+            </div>
+            <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <div class="text-[11px]" style="color: var(--text-muted)">O‘rtacha</div>
+              <div id="statStudyAvg" class="font-mono text-sm sm:text-base font-bold tabular-nums mt-0.5">0d</div>
+            </div>
+          </div>
+          <div class="relative h-[135px] w-full overflow-hidden">
+            <canvas id="studyChart"></canvas>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold" style="color: var(--text-muted)">Oxirgi sessiyalar</div>
+            <div id="studySessionsList" class="space-y-1.5 max-h-[125px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ROW 4: MONTHLY HABIT GRID -->
+      <div class="hud-card p-3.5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 mb-3.5 sm:mb-4">
+          <div class="flex items-center justify-between sm:justify-start gap-2 flex-wrap">
+            <h2 class="text-sm sm:text-lg font-bold tracking-tight flex items-center gap-1.5 sm:gap-2"><span>🗓️</span><span>Oylik Odatlar</span></h2>
+            <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-0.5 p-0.5 sm:p-1 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+                <button onclick="shiftHabitMonth(-1)" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm" title="Oldingi oy">‹</button>
+                <span id="habitMonthLabel" class="px-1.5 sm:px-2.5 text-[11px] sm:text-xs font-bold font-mono min-w-[96px] sm:min-w-[116px] text-center">Noyabr 2026</span>
+                <button onclick="shiftHabitMonth(1)" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm" title="Keyingi oy">›</button>
+              </div>
+              <button onclick="jumpHabitToday()" class="btn-glass px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold">Bugun</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:flex items-center gap-2">
+            <button onclick="checkYesterdayPenalty(true)" class="btn-glass px-2.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5"><span>🛡️</span><span class="truncate">Kechagi jarima</span></button>
+            <button onclick="openHabitModal()" class="btn-accent px-3 sm:px-3.5 py-2 text-[11px] sm:text-xs font-bold">+ Odat qo‘shish</button>
+          </div>
+        </div>
+
+        <div id="habitTableWrap" class="habit-table-wrap rounded-2xl border" style="border-color: var(--border-idle);">
+          <table class="w-full border-collapse text-xs">
+            <thead id="habitGridHead"></thead>
+            <tbody id="habitGridBody"></tbody>
+          </table>
+        </div>
+        <div class="sm:hidden text-[10px] font-mono text-center mt-2" style="color: var(--text-muted)">← Kunlarni ko‘rish uchun jadvalni chapga/o‘ngga suring →</div>
+      </div>
+
+      <!-- ROW 5: EVENING REFLECTION & TOMORROW QUEST LOG -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="hud-card lg:col-span-7 p-4 sm:p-6 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold flex items-center gap-1.5"><span>🌙</span><span>Kechki Hisobot</span></h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Kun yakuni tahlili va kayfiyat</p>
+            </div>
+            <div class="flex items-center gap-1" id="moodPicker">
+              <button type="button" onclick="selectMood('🔥')" data-mood="🔥" class="mood-btn w-8 h-8 rounded-lg btn-glass text-sm">🔥</button>
+              <button type="button" onclick="selectMood('😊')" data-mood="😊" class="mood-btn w-8 h-8 rounded-lg btn-glass text-sm">😊</button>
+              <button type="button" onclick="selectMood('😐')" data-mood="😐" class="mood-btn w-8 h-8 rounded-lg btn-glass text-sm">😐</button>
+              <button type="button" onclick="selectMood('😴')" data-mood="😴" class="mood-btn w-8 h-8 rounded-lg btn-glass text-sm">😴</button>
+            </div>
+          </div>
+          <textarea id="reflectionInput" rows="3" class="hud-input w-full p-3.5 text-sm resize-none" placeholder="Bugun nima zo‘r chiqdi? Nima chalg‘itdi? Ertaga nimani kuchaytiramiz?"></textarea>
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <span id="reflectionStatusText" class="text-xs" style="color: var(--text-muted)">Kuniga 1 marta +10 🪙 beriladi</span>
+            <button onclick="saveTodayReflection()" class="btn-accent w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs sm:text-sm">Hisobotni saqlash (+10 🪙)</button>
+          </div>
+        </div>
+
+        <div class="hud-card hud-brackets lg:col-span-5 p-4 sm:p-6 flex flex-col justify-between gap-3.5">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <h2 class="text-sm sm:text-base font-bold flex items-center gap-1.5"><span>🧭</span><span>Quest Log (Ertaga)</span></h2>
+              <span class="telemetry-tag">FIRST 15 MIN</span>
+            </div>
+            <p class="text-xs" style="color: var(--text-secondary)">Ertaga birinchi 15 daqiqada nimadan boshlaysiz?</p>
+          </div>
+          <textarea id="tomorrowQuestInput" rows="3" class="hud-input w-full p-3.5 text-sm resize-none" placeholder="Aniq birinchi qadamni yozing..."></textarea>
+          <button onclick="saveTomorrowQuest()" class="btn-glass w-full py-2.5 text-xs font-bold accent-text">📌 Quest Log’ni saqlash</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: VAZIFALAR & NOTES ==================== -->
+    <section id="page-tasks" class="hidden space-y-4 sm:space-y-5">
+      <div class="hud-card p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <button data-sub="all" onclick="setTasksSubView('all')" class="sub-pill nav-pill active shrink-0 px-3 py-1.5 text-xs font-semibold">Barchasi</button>
+          <button data-sub="tasks" onclick="setTasksSubView('tasks')" class="sub-pill nav-pill shrink-0 px-3 py-1.5 text-xs font-semibold">✅ Vazifalar</button>
+          <button data-sub="bosses" onclick="setTasksSubView('bosses')" class="sub-pill nav-pill shrink-0 px-3 py-1.5 text-xs font-semibold">👾 Boss Fight</button>
+          <button data-sub="vault" onclick="setTasksSubView('vault')" class="sub-pill nav-pill shrink-0 px-3 py-1.5 text-xs font-semibold">💰 Vault</button>
+          <button data-sub="notes" onclick="setTasksSubView('notes')" class="sub-pill nav-pill shrink-0 px-3 py-1.5 text-xs font-semibold">🗒️ Notes</button>
+        </div>
+        <div class="grid grid-cols-2 sm:flex items-center gap-2">
+          <button onclick="openTaskModal()" class="btn-accent px-3 py-2 sm:py-1.5 text-xs">+ Vazifa</button>
+          <button onclick="openBossModal()" class="btn-glass px-3 py-2 sm:py-1.5 text-xs font-semibold">+ Boss</button>
+        </div>
+      </div>
+
+      <!-- Gamified Vazifalar -->
+      <div id="sec-tasks" class="hud-card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>✅</span><span>Vazifalar Jadvali</span></h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="taskFilterStatus" onchange="renderTasks()" class="hud-input px-2.5 py-1.5 text-xs">
+              <option value="all">Barchasi</option>
+              <option value="active">Faol</option>
+              <option value="done">Bajarilgan</option>
+            </select>
+            <select id="taskFilterPrio" onchange="renderTasks()" class="hud-input px-2.5 py-1.5 text-xs">
+              <option value="all">Barcha muhimlik</option>
+              <option value="high">Yuqori</option>
+              <option value="medium">O‘rta</option>
+              <option value="low">Past</option>
+            </select>
+          </div>
+        </div>
+        <div id="tasksList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Boss Fight -->
+      <div id="sec-bosses" class="hud-card hud-brackets p-4 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>👾</span><span>Boss Fight (Imtihon &amp; Loyihalar)</span></h2>
+            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Har bir kichik bobni tugatib Boss HP’sini tushiring</p>
+          </div>
+          <span class="telemetry-tag">COMBAT.HUD</span>
+        </div>
+        <div id="bossesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+
+      <!-- Retake Vault -->
+      <div id="sec-vault" class="hud-card hud-brackets p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>💰</span><span id="vaultGoalTitle">Retake &amp; Moliyaviy Maqsad</span></h2>
+            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Jamg‘arma progressi va kirimlar tarixi</p>
+          </div>
+          <button onclick="openVaultConfigModal()" class="btn-glass px-3 py-1.5 text-xs font-semibold">⚙️ Maqsadni tahrirlash</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <div class="text-xs" style="color: var(--text-muted)">Joriy jamg‘arma</div>
+                <div id="vaultCurrentText" class="font-mono text-xl sm:text-3xl font-bold tabular-nums accent-text">950,000 UZS</div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs" style="color: var(--text-muted)">Maqsad</div>
+                <div id="vaultTargetText" class="font-mono text-xs sm:text-sm font-bold tabular-nums">3,500,000 UZS</div>
+              </div>
+            </div>
+            <div class="w-full h-3 rounded-full overflow-hidden" style="background: var(--surface-subtle);">
+              <div id="vaultProgressBar" class="h-full accent-bar rounded-full transition-all duration-500" style="width: 27%"></div>
+            </div>
+            <form onsubmit="addVaultDeposit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
+              <input id="vaultAddAmount" type="number" min="1" required placeholder="Summa" class="hud-input sm:col-span-4 px-3 py-2 text-xs font-mono" />
+              <input id="vaultAddNote" type="text" placeholder="Manba (masalan: Repetitorlik)" class="hud-input sm:col-span-5 px-3 py-2 text-xs" />
+              <button type="submit" class="btn-accent sm:col-span-3 py-2 px-3 text-xs">+ Kirim</button>
+            </form>
+          </div>
+          <div class="lg:col-span-5 space-y-2">
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Kirimlar tarixi</div>
+            <div id="vaultLogsList" class="space-y-1.5 max-h-[175px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Erkin Notes (STRICTLY ZERO REWARDS / ZERO PENALTIES) -->
+      <div id="sec-notes" class="hud-card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>🗒️</span><span>Erkin Notes</span></h2>
+            <p class="text-xs mt-0.5 accent-text font-medium">Erkin hudud — rag‘bat va jarimalarsiz sof eslatmalar</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="addFreeNote('text')" class="btn-glass px-3 py-1.5 text-xs font-semibold">+ Oddiy Note</button>
+            <button onclick="addFreeNote('checklist')" class="btn-accent px-3 py-1.5 text-xs">+ Checkbox Note</button>
+          </div>
+        </div>
+        <div id="notesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: DO'KON & JARIMA TIZIMI ==================== -->
+    <section id="page-shop" class="hidden space-y-4 sm:space-y-5">
+      <!-- Featured Vibranium Shield Card -->
+      <div class="hud-card hud-brackets p-4 sm:p-6">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+          <div class="md:col-span-3 flex justify-center">
+            <svg class="w-32 h-32" viewBox="0 0 120 120" fill="none" aria-label="Vibranium Qalqon">
+              <circle cx="60" cy="60" r="54" fill="rgba(220, 38, 38, 0.85)" stroke="rgba(255,255,255,0.35)" stroke-width="2" />
+              <circle cx="60" cy="60" r="42" fill="rgba(226, 232, 240, 0.92)" />
+              <circle cx="60" cy="60" r="30" fill="rgba(220, 38, 38, 0.85)" />
+              <circle cx="60" cy="60" r="19" fill="rgba(30, 64, 175, 0.95)" />
+              <polygon points="60,44 64.5,54.5 76,55.5 67.2,63 69.8,74 60,68 50.2,74 52.8,63 44,55.5 55.5,54.5" fill="#f8fafc" />
+            </svg>
+          </div>
+          <div class="md:col-span-6 space-y-2 text-center md:text-left">
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded-md accent-bg-soft accent-text font-bold">VIBRANIUM DEFENSE</span>
+            <h2 class="text-lg sm:text-xl font-extrabold">Captain America Vibranium Qalqoni</h2>
+            <p class="text-xs sm:text-sm" style="color: var(--text-secondary)">Kechagi o‘tkazib yuborilgan odatlar uchun jarimalarni avtomatik bloklaydi va <strong>Lunar Streak</strong>ingizni saqlab qoladi.</p>
+            <div class="text-xs font-mono" style="color: var(--text-muted)">Sizda mavjud: <strong id="shopShieldCount" class="accent-text">1 ta 🛡️</strong></div>
+          </div>
+          <div class="md:col-span-3 flex flex-col items-center md:items-end gap-2">
+            <div class="font-mono text-2xl font-extrabold tabular-nums accent-text">120 🪙</div>
+            <button onclick="buyVibraniumShield()" class="btn-accent w-full md:w-auto px-5 py-2.5 text-sm">🛡️ Sotib olish</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reward Catalog -->
+      <div class="hud-card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>🎁</span><span>Mukofotlar Do‘koni</span></h2>
+            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Halol ishlab topilgan tangalarni vijdon azobisiz dam olishga sarflang</p>
+          </div>
+          <button onclick="openRewardModal()" class="btn-accent px-3.5 py-2 text-xs">+ Yangi mukofot</button>
+        </div>
+        <div id="shopGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Penalty & Purchase History -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="hud-card lg:col-span-6 p-4 sm:p-6 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold flex items-center gap-2"><span>⚖️</span><span>Jarima Tizimi (Kechagi kun)</span></h2>
+            <button onclick="checkYesterdayPenalty(true)" class="btn-glass px-3 py-1.5 text-xs font-semibold">Tekshirish / Qo‘llash</button>
+          </div>
+          <div id="penaltySummaryBox" class="p-3.5 rounded-xl border text-xs space-y-1.5" style="background: var(--surface-subtle); border-color: var(--border-idle);"></div>
+        </div>
+
+        <div class="hud-card lg:col-span-6 p-4 sm:p-6 space-y-3">
+          <h2 class="text-base font-bold flex items-center gap-2"><span>🧾</span><span>Xaridlar Tarixi</span></h2>
+          <div id="purchasesList" class="space-y-2 max-h-[210px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: SOZLAMALAR ==================== -->
+    <section id="page-settings" class="hidden space-y-4 sm:space-y-5">
+      <!-- Glass Mode -->
+      <div class="hud-card p-4 sm:p-6 space-y-4">
+        <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>🪟</span><span>Oyna (Glass) Rejimi</span></h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button onclick="setGlassMode('neon-glass')" data-mode-card="neon-glass" class="mode-card p-4 rounded-2xl border text-left transition-all" style="background: rgba(4, 7, 10, 0.85); border-color: var(--border-idle); color: #f1f5f9;">
+            <div class="text-lg">⚡</div>
+            <div class="font-bold text-sm mt-1">Neon Glass</div>
+            <div class="text-xs opacity-70 mt-0.5">Obsidian qorong‘i oyna va jonli RGB nur</div>
+          </button>
+          <button onclick="setGlassMode('dark-glass')" data-mode-card="dark-glass" class="mode-card p-4 rounded-2xl border text-left transition-all" style="background: rgba(18, 22, 29, 0.92); border-color: var(--border-idle); color: #f8fafc;">
+            <div class="text-lg">🌙</div>
+            <div class="font-bold text-sm mt-1">Dark Glass</div>
+            <div class="text-xs opacity-70 mt-0.5">Sokin, ko‘zga yumshoq tungi kokpit</div>
+          </button>
+          <button onclick="setGlassMode('light-glass')" data-mode-card="light-glass" class="mode-card p-4 rounded-2xl border text-left transition-all" style="background: rgba(242, 247, 245, 0.95); border-color: var(--border-idle); color: #0f172a;">
+            <div class="text-lg">☀️</div>
+            <div class="font-bold text-sm mt-1">Light Glass</div>
+            <div class="text-xs opacity-70 mt-0.5">Yorug‘ kunduzgi VisionOS oynasi</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Full-App RGB Engine -->
+      <div class="hud-card hud-brackets p-4 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>🎨</span><span>Full-App RGB Rang Dvigateli</span></h2>
+            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Barcha grafiklar, SVG reaktor, spidometr va urg‘ular jonli o‘zgaradi</p>
+          </div>
+          <button onclick="resetDefaultRgb()" class="btn-glass px-3 py-1.5 text-xs font-semibold">Standart yashilga qaytarish</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div class="lg:col-span-5 space-y-3">
+            <div class="flex items-center gap-3">
+              <input id="rgbColorPicker" type="color" value="#10b981" oninput="onHexPickerInput(this.value)" class="w-12 h-12 rounded-xl cursor-pointer border-0 bg-transparent" />
+              <div>
+                <div class="text-xs" style="color: var(--text-muted)">Joriy rang kodi</div>
+                <div id="rgbReadout" class="font-mono text-sm font-bold tabular-nums accent-text">rgb(16, 185, 129) • #10B981</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2" id="rgbPresetsRow"></div>
+          </div>
+
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex items-center gap-3">
+              <span class="font-mono text-xs font-bold w-6 text-rose-400">R</span>
+              <input id="sliderR" type="range" min="0" max="255" value="16" oninput="onRgbSliderInput()" class="flex-1 accent-rose-500" />
+              <span id="valR" class="font-mono text-xs w-8 text-right tabular-nums">16</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="font-mono text-xs font-bold w-6 text-emerald-400">G</span>
+              <input id="sliderG" type="range" min="0" max="255" value="185" oninput="onRgbSliderInput()" class="flex-1" />
+              <span id="valG" class="font-mono text-xs w-8 text-right tabular-nums">185</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="font-mono text-xs font-bold w-6 text-sky-400">B</span>
+              <input id="sliderB" type="range" min="0" max="255" value="129" oninput="onRgbSliderInput()" class="flex-1 accent-sky-500" />
+              <span id="valB" class="font-mono text-xs w-8 text-right tabular-nums">129</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio, Cloud Sync & Backup -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+        <div class="hud-card lg:col-span-6 p-4 sm:p-6 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold flex items-center gap-2"><span>🔊</span><span>JARVIS &amp; BMW Audio Engine</span></h2>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input id="soundMasterToggle" type="checkbox" onchange="toggleSoundMaster(this.checked)" />
+              <span>Ovozlar faol</span>
+            </label>
+          </div>
+          <p class="text-xs" style="color: var(--text-secondary)">Sof Web Audio API sintezi (Early Bird doim 100% jim ishlaydi).</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="playSfx('coin')" class="btn-glass px-3 py-1.5 text-xs">🪙 Tanga</button>
+            <button onclick="playSfx('levelUp')" class="btn-glass px-3 py-1.5 text-xs">⚡ Level Up</button>
+            <button onclick="playSfx('bmwRev')" class="btn-glass px-3 py-1.5 text-xs">🏎️ BMW Rev</button>
+            <button onclick="playSfx('bossHit')" class="btn-glass px-3 py-1.5 text-xs">⚔️ Boss Hit</button>
+            <button onclick="playSfx('purchase')" class="btn-glass px-3 py-1.5 text-xs">🎁 Xarid</button>
+          </div>
+        </div>
+
+        <div class="hud-card lg:col-span-6 p-4 sm:p-6 space-y-3.5">
+          <h2 class="text-base font-bold flex items-center gap-2"><span>💾</span><span>Sinxronizatsiya va Zaxira</span></h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openModal('syncModal')" class="btn-accent px-3.5 py-2 text-xs">☁️ Firebase Sinxron</button>
+            <button onclick="exportDataJson()" class="btn-glass px-3.5 py-2 text-xs font-semibold">⬇️ JSON Eksport</button>
+            <label class="btn-glass px-3.5 py-2 text-xs font-semibold cursor-pointer">
+              ⬆️ JSON Import
+              <input type="file" accept=".json" onchange="importDataJson(event)" class="hidden" />
+            </label>
+            <button onclick="openConfirmReset()" class="btn-sos px-3.5 py-2 text-xs font-semibold">♻️ Standartga qaytarish</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Launch Control (15m) Modal -->
+  <div id="launchModal" class="modal-overlay hidden">
+    <div class="hud-card hud-brackets w-full max-w-md p-5 sm:p-6 text-center space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="font-mono text-xs font-bold accent-text">🏎️ LAUNCH CONTROL</span>
+        <button onclick="closeModal('launchModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <div class="relative w-44 h-44 mx-auto flex items-center justify-center">
+        <svg class="w-full h-full -rotate-90" viewBox="0 0 160 160">
+          <circle cx="80" cy="80" r="68" stroke="var(--surface-subtle)" stroke-width="10" fill="none" />
+          <circle id="launchRing" cx="80" cy="80" r="68" stroke="var(--accent-primary)" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="427.25" stroke-dashoffset="0" />
+        </svg>
+        <div class="absolute inset-0 flex flex-col items-center justify-center">
+          <div id="launchTimeText" class="font-mono text-3xl font-extrabold tabular-nums accent-text">15:00</div>
+          <div class="text-[11px]" style="color: var(--text-muted)">Fokus sessiya</div>
+        </div>
+      </div>
+      <p class="text-xs" style="color: var(--text-secondary)">15 daqiqa chalg‘imasdan bitta ishga kirishing. Yakunda <strong>+15 🪙</strong> va <strong>+20 XP</strong> beriladi.</p>
+      <div class="flex items-center justify-center gap-2">
+        <button id="launchToggleBtn" onclick="toggleLaunchTimer()" class="btn-accent px-5 py-2.5 text-sm">▶ Boshlash</button>
+        <button onclick="resetLaunchControl()" class="btn-glass px-4 py-2.5 text-sm">↺ Qayta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Early Bird 2x Modal (100% Jim Protokol) -->
+  <div id="earlyBirdModal" class="modal-overlay hidden">
+    <div class="hud-card hud-brackets w-full max-w-lg p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2"><span>🌅</span><span class="truncate">Early Bird 2x — Jim Protokol</span></h3>
+          <p class="text-[11px] sm:text-xs mt-0.5" style="color: var(--text-secondary)">05:00–09:00 oralig‘ida 100% ovozsiz uyg‘onish nazorati</p>
+        </div>
+        <button onclick="closeEarlyBird()" class="w-8 h-8 rounded-lg btn-glass text-xs shrink-0">✕</button>
+      </div>
+      <div class="p-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+        <span id="ebWindowText">Vaqt oynasi tekshirilmoqda...</span>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold accent-text">
+          <input id="ebTestModeToggle" type="checkbox" onchange="onEbTestModeChange()" />
+          <span>Test rejimi (15s)</span>
+        </label>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 sm:gap-2 text-center font-mono text-[10px] sm:text-[11px]">
+        <div id="ebStepInd1" class="px-1 py-2 rounded-xl border accent-bg-soft accent-text font-bold truncate">1. Stroop</div>
+        <div id="ebStepInd2" class="px-1 py-2 rounded-xl border truncate" style="border-color: var(--border-idle); color: var(--text-muted)">2. Turish</div>
+        <div id="ebStepInd3" class="px-1 py-2 rounded-xl border truncate" style="border-color: var(--border-idle); color: var(--text-muted)">3. Check-in</div>
+      </div>
+      <div id="ebStepBody" class="space-y-3 pt-1"></div>
+    </div>
+  </div>
+
+  <!-- SOS Anti-Doomscroll Modal -->
+  <div id="sosModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-rose-400 flex items-center gap-2"><span>🚨</span><span>SOS Anti-Doomscroll (2:00)</span></h3>
+        <button onclick="closeSosModal()" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <div class="p-4 rounded-2xl border text-center" style="background: rgba(244, 63, 94, 0.08); border-color: rgba(244, 63, 94, 0.3);">
+        <div id="sosTimerText" class="font-mono text-4xl font-extrabold tabular-nums text-rose-400">02:00</div>
+        <div class="text-xs mt-1" style="color: var(--text-secondary)">Chalg‘ishdan qaytish protokoli</div>
+      </div>
+      <div class="space-y-2 text-xs sm:text-sm">
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer" style="background: var(--surface-subtle); border-color: var(--border-idle);"><input type="checkbox" class="sos-check" /><span>💧 1 stakan toza suv ich</span></label>
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer" style="background: var(--surface-subtle); border-color: var(--border-idle);"><input type="checkbox" class="sos-check" /><span>💪 10 ta otjimaniya yoki cho‘zilish qil</span></label>
+        <label class="flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer" style="background: var(--surface-subtle); border-color: var(--border-idle);"><input type="checkbox" class="sos-check" /><span>📵 Telefonni 2 metr nariga qo‘y</span></label>
+      </div>
+      <div class="flex gap-2">
+        <button id="sosStartBtn" onclick="startSosTimer()" class="btn-sos flex-1 py-2.5 text-xs font-bold">▶ 2 daqiqani boshlash</button>
+        <button onclick="completeSosProtocol()" class="btn-accent flex-1 py-2.5 text-xs">✅ Yakunlash (+10 🪙)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Truth Mirror Modal -->
+  <div id="truthModal" class="modal-overlay hidden">
+    <div class="hud-card hud-brackets w-full max-w-lg p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2"><span>📊</span><span>Haqiqat Oynasi (Haftalik)</span></h3>
+        <button onclick="closeModal('truthModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <div id="truthMirrorBody" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Habit Modal -->
+  <div id="habitModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="habitModalTitle" class="text-base font-extrabold">+ Yangi Odat</h3>
+        <button onclick="closeModal('habitModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <form onsubmit="saveHabitForm(event)" class="space-y-3">
+        <input type="hidden" id="habitEditId" />
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-3">
+            <label class="text-[11px] block mb-1" style="color: var(--text-muted)">Emoji</label>
+            <input id="habitEmoji" value="🎯" maxlength="4" class="hud-input w-full px-2.5 py-2 text-center text-base" />
+          </div>
+          <div class="col-span-9">
+            <label class="text-[11px] block mb-1" style="color: var(--text-muted)">Odat nomi</label>
+            <input id="habitName" required placeholder="Masalan: 30 daqiqa kitob" class="hud-input w-full px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Tanga (+🪙)</label><input id="habitCoins" type="number" min="1" value="15" class="hud-input w-full px-3 py-2 text-sm font-mono" /></div>
+          <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">XP (+XP)</label><input id="habitXp" type="number" min="1" value="20" class="hud-input w-full px-3 py-2 text-sm font-mono" /></div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px]" style="color: var(--text-muted)">Hafta kunlari</label>
+            <div class="flex gap-1.5 text-[10px]">
+              <button type="button" onclick="setHabitDaysPreset([1,2,3,4,5,6,0])" class="accent-text font-semibold">Har kuni</button>
+              <button type="button" onclick="setHabitDaysPreset([1,2,3,4,5])" class="accent-text font-semibold">Ish kunlari</button>
+              <button type="button" onclick="setHabitDaysPreset([6,0])" class="accent-text font-semibold">Dam olish</button>
+            </div>
+          </div>
+          <div id="habitDaysRow" class="grid grid-cols-7 gap-1"></div>
+        </div>
+        <div class="p-3 rounded-xl border space-y-2" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input id="habitProgToggle" type="checkbox" onchange="toggleHabitProgFields()" />
+            <span>📈 Progressive Overload (o‘sib boruvchi maqsad)</span>
+          </label>
+          <div id="habitProgFields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Boshlang‘ich qiymat</label><input id="habitProgBase" type="number" min="1" value="15" class="hud-input w-full px-2.5 py-1.5 text-xs font-mono" /></div>
+            <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Har safar qo‘shimcha</label><input id="habitProgStep" type="number" min="1" value="1" class="hud-input w-full px-2.5 py-1.5 text-xs font-mono" /></div>
+            <div class="sm:col-span-2"><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Birlik</label><input id="habitProgUnit" value="ta otjimaniya" class="hud-input w-full px-2.5 py-1.5 text-xs" /></div>
+          </div>
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-sm">Saqlash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Task Modal -->
+  <div id="taskModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">+ Yangi Vazifa</h3>
+        <button onclick="closeModal('taskModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <form onsubmit="saveTaskForm(event)" class="space-y-3">
+        <input id="taskTitle" required placeholder="Vazifa nomi" class="hud-input w-full px-3 py-2 text-sm" />
+        <input id="taskQuest" placeholder="Quest Log izohi (masalan: 12-slayddan boshlash)" class="hud-input w-full px-3 py-2 text-xs" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Muddat</label><input id="taskDeadline" type="date" required class="hud-input w-full px-2.5 py-2 text-xs font-mono" /></div>
+          <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Muhimlik</label>
+            <select id="taskPriority" class="hud-input w-full px-2.5 py-2 text-xs">
+              <option value="high">Yuqori</option><option value="medium" selected>O‘rta</option><option value="low">Past</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="taskCategory" value="Universitet" placeholder="Kategoriya" class="hud-input w-full px-3 py-2 text-xs" />
+          <input id="taskCoins" type="number" min="5" value="25" placeholder="Tanga" class="hud-input w-full px-3 py-2 text-xs font-mono" />
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-sm">Vazifani qo‘shish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Boss Modal -->
+  <div id="bossModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-md p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">+ Yangi Boss</h3>
+        <button onclick="closeModal('bossModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <form onsubmit="saveBossForm(event)" class="space-y-3">
+        <input id="bossName" required placeholder="Boss nomi (masalan: Linear Algebra)" class="hud-input w-full px-3 py-2 text-sm" />
+        <input id="bossSubtitle" placeholder="Tavsif (masalan: Final Exam Boss)" class="hud-input w-full px-3 py-2 text-xs" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Mukofot (🪙)</label><input id="bossCoins" type="number" min="20" value="200" class="hud-input w-full px-3 py-2 text-xs font-mono" /></div>
+          <div><label class="text-[11px] block mb-1" style="color: var(--text-muted)">Mukofot (XP)</label><input id="bossXp" type="number" min="20" value="250" class="hud-input w-full px-3 py-2 text-xs font-mono" /></div>
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-sm">Boss yaratish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Vault Config Modal -->
+  <div id="vaultConfigModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-sm p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">⚙️ Vault Maqsadi</h3>
+        <button onclick="closeModal('vaultConfigModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <form onsubmit="saveVaultConfig(event)" class="space-y-3">
+        <input id="vaultCfgName" required placeholder="Maqsad nomi" class="hud-input w-full px-3 py-2 text-sm" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="vaultCfgTarget" type="number" min="1" required placeholder="Maqsad summa" class="hud-input w-full px-3 py-2 text-xs font-mono" />
+          <select id="vaultCfgCurrency" class="hud-input w-full px-3 py-2 text-xs font-mono"><option value="UZS">UZS</option><option value="USD">USD</option></select>
+        </div>
+        <button type="submit" class="btn-accent w-full py-2.5 text-sm">Saqlash</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Reward Modal -->
+  <div id="rewardModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-sm p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">+ Yangi Mukofot</h3>
+        <button onclick="closeModal('rewardModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <form onsubmit="saveRewardForm(event)" class="space-y-3">
+        <div class="grid grid-cols-12 gap-2">
+          <input id="rewardEmoji" value="🍕" maxlength="4" class="hud-input col-span-3 px-2 py-2 text-center" />
+          <input id="rewardName" required placeholder="Mukofot nomi" class="hud-input col-span-9 px-3 py-2 text-sm" />
+        </div>
+        <input id="rewardCost" type="number" min="10" value="100" placeholder="Narxi (🪙)" class="hud-input w-full px-3 py-2 text-xs font-mono" />
+        <input id="rewardDesc" placeholder="Qisqa izoh" class="hud-input w-full px-3 py-2 text-xs" />
+        <button type="submit" class="btn-accent w-full py-2.5 text-sm">Do‘konga qo‘shish</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase Cloud Sync Modal -->
+  <div id="syncModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-md p-5 sm:p-6 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold flex items-center gap-2"><span>☁️</span><span>Firebase Bulutli Sinxron</span></h3>
+        <button onclick="closeModal('syncModal')" class="w-8 h-8 rounded-lg btn-glass text-xs">✕</button>
+      </div>
+      <p class="text-xs" style="color: var(--text-secondary)">Telefon va kompyuter o‘rtasida jonli sinxronlash uchun Firebase Config JSON va Email/Parol kiriting. Ulanmasa ilova 100% lokal rejimda ishlayveradi.</p>
+      <textarea id="fbConfigInput" rows="4" class="hud-input w-full p-2.5 text-[11px] font-mono" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'></textarea>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input id="fbEmailInput" type="email" placeholder="Email" class="hud-input px-3 py-2 text-xs" />
+        <input id="fbPassInput" type="password" placeholder="Parol (6+ belgi)" class="hud-input px-3 py-2 text-xs" />
+      </div>
+      <div id="fbStatusText" class="text-xs font-mono" style="color: var(--text-muted)">Holat: Lokal rejim (localStorage)</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="connectFirebase(false)" class="btn-accent py-2 text-xs">Kirish &amp; Ulash</button>
+        <button onclick="connectFirebase(true)" class="btn-glass py-2 text-xs font-semibold">Ro‘yxatdan o‘tish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Reset Modal (No native confirm()) -->
+  <div id="confirmResetModal" class="modal-overlay hidden">
+    <div class="hud-card w-full max-w-sm p-5 space-y-4 text-center">
+      <div class="text-2xl">♻️</div>
+      <h3 class="text-base font-extrabold">Barcha ma’lumotlarni standartga qaytarasizmi?</h3>
+      <p class="text-xs" style="color: var(--text-secondary)">Hozirgi odatlar, vazifalar va statistika boshlang‘ich holatga tiklanadi.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="closeModal('confirmResetModal')" class="btn-glass py-2 text-xs font-semibold">Bekor qilish</button>
+        <button onclick="confirmResetAll()" class="btn-sos py-2 text-xs font-bold">Ha, qaytarish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="fixed bottom-16 md:bottom-5 left-3 right-3 sm:left-auto sm:right-4 z-[90] flex flex-col gap-2 sm:max-w-xs pointer-events-none"></div>
+
+  <!-- ==================== CORE APPLICATION SCRIPT ==================== -->
+  <script>
+    const STORAGE_KEY = 'lifeos_mark_m1_state_v4';
+    const FB_CFG_KEY = 'lifeos_mark_m1_fb_cfg';
+    const RANKS = [
+      { minXp: 0, title: 'Recruit', badge: 'LVL 1' },
+      { minXp: 300, title: 'S.H.I.E.L.D. Agent', badge: 'LVL 2' },
+      { minXp: 800, title: 'Avenger', badge: 'LVL 3' },
+      { minXp: 1600, title: 'Stark Tech Master', badge: 'LVL 4' },
+      { minXp: 3000, title: 'Endgame Legend', badge: 'LVL 5' }
+    ];
+    const MONTHS_UZ = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+    const JS_DAY_TO_UZ = ['Ya', 'Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh'];
+    const RGB_PRESETS = [
+      { name: 'Zumrad', r: 16, g: 185, b: 129 },
+      { name: 'Stark Cyan', r: 6, g: 182, b: 212 },
+      { name: 'BMW M-Blue', r: 37, g: 99, b: 235 },
+      { name: 'Vibranium', r: 139, g: 92, b: 246 },
+      { name: 'Solar Amber', r: 245, g: 158, b: 11 },
+      { name: 'Iron Crimson', r: 244, g: 63, b: 94 }
+    ];
+
+    let state = null;
+    let currentPage = 'dashboard';
+    let analyticsMode = 'daily';
+    let analyticsChart = null;
+    let studyChart = null;
+    let habitViewYear = new Date().getFullYear();
+    let habitViewMonth = new Date().getMonth();
+    let selectedMood = '🔥';
+    let studyTickInterval = null;
+
+    // Launch Control runtime
+    let launchSecLeft = 15 * 60;
+    let launchRunning = false;
+    let launchInterval = null;
+
+    // SOS runtime
+    let sosSecLeft = 120;
+    let sosInterval = null;
+
+    // Early Bird (100% Silent 3-step protocol)
+    const EB_STROOP_COLORS = [
+      { label: 'QIZIL', hex: '#f43f5e' },
+      { label: 'KO‘K', hex: '#38bdf8' },
+      { label: 'YASHIL', hex: '#22c55e' },
+      { label: 'SARIQ', hex: '#facc15' },
+      { label: 'BINAFSHA', hex: '#a855f7' }
+    ];
+    let ebStroopDone = 0;
+    let ebStroopTarget = 12;
+    let ebStroopWordIdx = 0;
+    let ebStroopColorIdx = 1;
+    let ebCheckinDone = 0;
+    let ebCheckinActiveCell = 4;
+    let ebTickInterval = null;
+
+    // Firebase runtime
+    let fbUnsub = null;
+    let fbPushTimer = null;
+    let fbSaveFn = null;
+
+    // ==================== HELPERS ====================
+    function toDateKey(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    function daysOffsetKey(offset) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return toDateKey(d);
+    }
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    }
+    function formatDur(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+      return h > 0 ? `${h}s ${m}d` : `${m}d`;
+    }
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const h = String(Math.floor(s / 3600)).padStart(2, '0');
+      const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${h}:${m}:${r}`;
+    }
+    function formatMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function createSeedState() {
+      const logs1 = {}, logs2 = {}, logs3 = {}, logs4 = {};
+      for (let i = 1; i <= 8; i++) {
+        const k = daysOffsetKey(-i);
+        if (i !== 4) logs1[k] = true;
+        if (i % 2 === 1) logs2[k] = true;
+        if (i <= 5) logs3[k] = true;
+        const dow = new Date(Date.now() - i * 86400000).getDay();
+        if (dow === 0 || dow === 6) logs4[k] = true;
+      }
+      return {
+        version: 4,
+        theme: { mode: 'neon-glass', rgb: { r: 16, g: 185, b: 129 }, soundEnabled: true },
+        user: { coins: 240, xp: 420, shields: 1, lunarStreak: 5, earlyBirdDate: null, lastPenaltyCheckDate: null },
+        earlyBirdFlow: { stage: 'idle', testMode: false, waitEndsAt: null, checkinEndsAt: null },
+        habits: [
+          { id: 'h1', emoji: '💪', name: 'Otjimaniya', coins: 15, xp: 20, daysOfWeek: [1,2,3,4,5,6,0], progressive: { enabled: true, base: 15, step: 1, unit: 'ta otjimaniya' }, logs: logs1 },
+          { id: 'h2', emoji: '💻', name: '2 soat DSA & Kodlash', coins: 30, xp: 35, daysOfWeek: [1,2,3,4,5], progressive: { enabled: false }, logs: logs2 },
+          { id: 'h3', emoji: '🌅', name: '09:00 gacha uyg‘onish', coins: 20, xp: 25, daysOfWeek: [1,2,3,4,5,6], progressive: { enabled: false }, logs: logs3 },
+          { id: 'h4', emoji: '📖', name: '15 bet kitob o‘qish', coins: 15, xp: 15, daysOfWeek: [0,6], progressive: { enabled: false }, logs: logs4 }
+        ],
+        studyTimer: { isRunning: false, startedAt: null, accumulatedMs: 0, subject: 'Algorithms & Data Structures' },
+        studySessions: [
+          { id: 's1', subject: 'Algorithms & Data Structures', durationSec: 3600, endedAt: new Date(Date.now() - 86400000).toISOString() },
+          { id: 's2', subject: 'Calculus 2', durationSec: 2700, endedAt: new Date(Date.now() - 2 * 86400000).toISOString() },
+          { id: 's3', subject: 'Ingliz tili', durationSec: 2100, endedAt: new Date().toISOString() }
+        ],
+        tasks: [
+          { id: 't1', title: 'DSA 3-ma’ruza & Linked List masalalari', deadline: daysOffsetKey(2), priority: 'high', category: 'Universitet', questNote: '12-slayddan boshlab 5 ta masala yechish', coins: 35, xp: 40, done: false },
+          { id: 't2', title: 'Calculus 2 integrallar mashqi', deadline: daysOffsetKey(4), priority: 'medium', category: 'Matematika', questNote: '10 ta misol yechish', coins: 25, xp: 30, done: false }
+        ],
+        bosses: [
+          { id: 'b1', name: 'Algorithms & Data Structures', subtitle: 'Midterm & Final Boss', hp: 70, maxHp: 100, rewardCoins: 200, rewardXp: 250, hits: [{ note: 'Arrays & Linked Lists yakunlandi', dmg: 30, date: daysOffsetKey(-1) }] },
+          { id: 'b2', name: 'Calculus 2', subtitle: 'Integrals & Series Boss', hp: 85, maxHp: 100, rewardCoins: 180, rewardXp: 220, hits: [{ note: 'Substitution method', dmg: 15, date: daysOffsetKey(-2) }] }
+        ],
+        retakeVault: {
+          goalName: 'Retake & Moliyaviy Maqsad',
+          currency: 'UZS',
+          target: 3500000,
+          current: 950000,
+          logs: [{ id: 'v1', amount: 950000, note: 'Boshlang‘ich jamg‘arma', date: daysOffsetKey(-3) }]
+        },
+        notes: [
+          { id: 'n1', type: 'text', title: 'Loyiha g‘oyalari', content: '1. Portfolio saytni yangilash\n2. Telegram bot g‘oyasini yozib qo‘yish', pinned: true, updatedAt: new Date().toISOString() },
+          { id: 'n2', type: 'checklist', title: 'Haftalik xaridlar & mayda ishlar', items: [{ id: 'i1', text: 'Daftar va ruchka olish', checked: true }, { id: 'i2', text: 'Noutbukni tozalash', checked: false }], pinned: false, updatedAt: new Date().toISOString() }
+        ],
+        shop: [
+          { id: 'r1', emoji: '📺', name: '1 soat YouTube / Reels', cost: 80, desc: 'Vijdon azobisiz dam olish' },
+          { id: 'r2', emoji: '🎬', name: '1 ta kino ko‘rish', cost: 150, desc: 'Kechki dam olish seansi' },
+          { id: 'r3', emoji: '🎮', name: '1 soat o‘yin', cost: 100, desc: 'Fokusli kundan keyingi mukofot' }
+        ],
+        purchases: [],
+        reflections: [],
+        tomorrowQuest: 'DSA 3-ma’ruza, 12-slayddan 15 daqiqa boshlash'
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const seed = createSeedState();
+          state = { ...seed, ...parsed, theme: { ...seed.theme, ...(parsed.theme || {}) }, user: { ...seed.user, ...(parsed.user || {}) }, earlyBirdFlow: { ...seed.earlyBirdFlow, ...(parsed.earlyBirdFlow || {}) } };
+          return;
+        }
+      } catch (e) {}
+      state = createSeedState();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      if (fbSaveFn) {
+        clearTimeout(fbPushTimer);
+        fbPushTimer = setTimeout(() => fbSaveFn(state), 700);
+      }
+    }
+
+    // ==================== AUDIO ENGINE (WEB AUDIO API) ====================
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playSfx(type) {
+      if (!state?.theme?.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        const now = ctx.currentTime;
+        const tone = (freq, dur, wave = 'sine', vol = 0.08, delay = 0, endFreq = null) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freq, now + delay);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + delay + dur);
+          gain.gain.setValueAtTime(0.0001, now + delay);
+          gain.gain.linearRampToValueAtTime(vol, now + delay + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + delay); osc.stop(now + delay + dur + 0.02);
+        };
+        if (type === 'coin') { tone(987, 0.14, 'triangle', 0.08); tone(1318, 0.22, 'sine', 0.07, 0.07); }
+        else if (type === 'levelUp') { [523, 659, 783, 1046, 1174].forEach((f, i) => tone(f, 0.24, 'triangle', 0.07, i * 0.065)); }
+        else if (type === 'bmwRev') { tone(95, 0.34, 'sawtooth', 0.055, 0, 290); tone(140, 0.3, 'triangle', 0.04, 0.05, 410); }
+        else if (type === 'bossHit') { tone(130, 0.18, 'sawtooth', 0.09, 0, 48); tone(420, 0.09, 'square', 0.04, 0.02, 160); }
+        else if (type === 'purchase') { tone(660, 0.12, 'sine', 0.07); tone(880, 0.2, 'triangle', 0.07, 0.09); }
+      } catch (e) {}
+    }
+
+    // ==================== RGB THEME ENGINE ====================
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+        else if (max === g) h = ((b - r) / d + 2) * 60;
+        else h = ((r - g) / d + 4) * 60;
+      }
+      return { h, s: s * 100, l: l * 100 };
+    }
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r = 0, g = 0, b = 0;
+      if (h < 60) [r, g, b] = [c, x, 0];
+      else if (h < 120) [r, g, b] = [x, c, 0];
+      else if (h < 180) [r, g, b] = [0, c, x];
+      else if (h < 240) [r, g, b] = [0, x, c];
+      else if (h < 300) [r, g, b] = [x, 0, c];
+      else [r, g, b] = [c, 0, x];
+      return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+    }
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
+
+    function applyRgbTheme(r, g, b, mode) {
+      const root = document.documentElement;
+      root.setAttribute('data-theme', mode);
+      const { h, s, l } = rgbToHsl(r, g, b);
+      const bright = hslToRgb(h, Math.min(96, s + 6), Math.min(82, l + 16));
+      const deep = hslToRgb(h, Math.min(96, s + 6), Math.max(18, l - 18));
+      const sec = hslToRgb(h + 38, Math.max(55, s), Math.min(62, Math.max(44, l)));
+      const tri = hslToRgb(h - 32, Math.max(55, s), Math.min(60, Math.max(42, l)));
+      const quad = hslToRgb(h + 75, Math.max(55, s), Math.min(60, Math.max(42, l)));
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+      root.style.setProperty('--accent-rgb', `${r}, ${g}, ${b}`);
+      root.style.setProperty('--accent-primary', `rgb(${r}, ${g}, ${b})`);
+      root.style.setProperty('--accent-bright', `rgb(${bright.r}, ${bright.g}, ${bright.b})`);
+      root.style.setProperty('--accent-deep', `rgb(${deep.r}, ${deep.g}, ${deep.b})`);
+      root.style.setProperty('--accent-readable', mode === 'light-glass' ? `rgb(${deep.r}, ${deep.g}, ${deep.b})` : `rgb(${bright.r}, ${bright.g}, ${bright.b})`);
+      root.style.setProperty('--accent-sec-rgb', `${sec.r}, ${sec.g}, ${sec.b}`);
+      root.style.setProperty('--accent-tri-rgb', `${tri.r}, ${tri.g}, ${tri.b}`);
+      root.style.setProperty('--accent-quad-rgb', `${quad.r}, ${quad.g}, ${quad.b}`);
+      root.style.setProperty('--accent-text-on', lum > 0.58 ? '#071014' : '#ffffff');
+      root.style.setProperty('--bg-tint', mode === 'light-glass' ? `hsl(${Math.round(h)}, 28%, 94%)` : `hsl(${Math.round(h)}, 38%, 4%)`);
+
+      // Sync Settings Controls
+      const hex = rgbToHex(r, g, b);
+      const el = id => document.getElementById(id);
+      if (el('rgbColorPicker')) el('rgbColorPicker').value = hex;
+      if (el('sliderR')) { el('sliderR').value = r; el('valR').textContent = r; }
+      if (el('sliderG')) { el('sliderG').value = g; el('valG').textContent = g; }
+      if (el('sliderB')) { el('sliderB').value = b; el('valB').textContent = b; }
+      if (el('rgbReadout')) el('rgbReadout').textContent = `rgb(${r}, ${g}, ${b}) • ${hex}`;
+
+      const modeInfo = { 'neon-glass': ['⚡', 'Neon'], 'dark-glass': ['🌙', 'Dark'], 'light-glass': ['☀️', 'Light'] }[mode] || ['⚡', 'Neon'];
+      if (el('hdrModeIcon')) el('hdrModeIcon').textContent = modeInfo[0];
+      if (el('hdrModeLabel')) el('hdrModeLabel').textContent = modeInfo[1];
+      document.querySelectorAll('[data-mode-card]').forEach(btn => {
+        btn.style.boxShadow = btn.dataset.modeCard === mode ? `0 0 0 2px rgb(${r},${g},${b})` : 'none';
+      });
+
+      updateAllChartsTheme();
+      renderCustomSvgs();
+    }
+
+    function onRgbSliderInput() {
+      const r = +document.getElementById('sliderR').value;
+      const g = +document.getElementById('sliderG').value;
+      const b = +document.getElementById('sliderB').value;
+      state.theme.rgb = { r, g, b };
+      applyRgbTheme(r, g, b, state.theme.mode);
+      saveState();
+    }
+    function onHexPickerInput(hex) {
+      const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+      state.theme.rgb = { r, g, b };
+      applyRgbTheme(r, g, b, state.theme.mode);
+      saveState();
+    }
+    function setGlassMode(mode) {
+      state.theme.mode = mode;
+      applyRgbTheme(state.theme.rgb.r, state.theme.rgb.g, state.theme.rgb.b, mode);
+      saveState();
+    }
+    function cycleGlassMode() {
+      const order = ['neon-glass', 'dark-glass', 'light-glass'];
+      setGlassMode(order[(order.indexOf(state.theme.mode) + 1) % order.length]);
+    }
+    function resetDefaultRgb() {
+      state.theme.rgb = { r: 16, g: 185, b: 129 };
+      applyRgbTheme(16, 185, 129, state.theme.mode);
+      saveState();
+      showToast('Standart zumrad rang tiklandi');
+    }
+
+    // ==================== NOTIFICATIONS & CELEBRATIONS ====================
+    function showToast(msg) {
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+      const t = document.createElement('div');
+      t.className = 'hud-card px-3.5 py-2.5 text-xs font-semibold pointer-events-auto';
+      t.style.borderColor = 'var(--accent-primary)';
+      t.textContent = msg;
+      stack.appendChild(t);
+      setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateY(8px)'; t.style.transition = 'all 0.25s'; setTimeout(() => t.remove(), 260); }, 2800);
+    }
+    function spawnCelebration(x, y, label) {
+      for (let i = 0; i < 12; i++) {
+        const s = document.createElement('div');
+        s.className = 'spark';
+        const angle = (Math.PI * 2 * i) / 12 + Math.random() * 0.4;
+        const dist = 24 + Math.random() * 28;
+        s.style.left = `${x}px`; s.style.top = `${y}px`;
+        s.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+        s.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 560);
+      }
+      if (label) {
+        const fc = document.createElement('div');
+        fc.className = 'float-coin';
+        fc.style.left = `${x}px`; fc.style.top = `${y - 8}px`;
+        fc.textContent = label;
+        document.body.appendChild(fc);
+        setTimeout(() => fc.remove(), 860);
+      }
+    }
+
+    // ==================== NAVIGATION & MODALS ====================
+    function switchPage(page) {
+      currentPage = page;
+      ['dashboard', 'tasks', 'shop', 'settings'].forEach(p => {
+        document.getElementById(`page-${p}`)?.classList.toggle('hidden', p !== page);
+      });
+      document.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === page);
+      });
+      if (page === 'dashboard') updateAllChartsTheme();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function openModal(id) { document.getElementById(id)?.classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); }
+
+    // ==================== ECONOMY & RANKS ====================
+    function getRankInfo(xp) {
+      let idx = 0;
+      for (let i = 0; i < RANKS.length; i++) if (xp >= RANKS[i].minXp) idx = i;
+      const cur = RANKS[idx], next = RANKS[idx + 1];
+      const pct = next ? Math.min(100, Math.round(((xp - cur.minXp) / (next.minXp - cur.minXp)) * 100)) : 100;
+      return { cur, next, pct };
+    }
+    function getTodayComboCount() {
+      const tk = toDateKey(new Date());
+      return state.habits.filter(h => h.logs && h.logs[tk]).length;
+    }
+    function isEarlyBirdActiveToday() {
+      return state.user.earlyBirdDate === toDateKey(new Date());
+    }
+    function awardRewards(baseCoins, baseXp, evt = null, silent = false) {
+      const prevRank = getRankInfo(state.user.xp).cur.badge;
+      let mult = 1;
+      if (isEarlyBirdActiveToday()) mult *= 2;
+      if (getTodayComboCount() >= 3) mult *= 1.25;
+      const finalCoins = Math.round(baseCoins * mult);
+      const finalXp = Math.round(baseXp);
+      state.user.coins = Math.max(0, state.user.coins + finalCoins);
+      state.user.xp = Math.max(0, state.user.xp + finalXp);
+      const newRank = getRankInfo(state.user.xp).cur;
+      if (newRank.badge !== prevRank) {
+        if (!silent) playSfx('levelUp');
+        showToast(`🎉 Yangi unvon: ${newRank.badge} • ${newRank.title}!`);
+      } else if (!silent && finalCoins > 0) {
+        playSfx('coin');
+      }
+      if (evt && finalCoins > 0) spawnCelebration(evt.clientX || window.innerWidth / 2, evt.clientY || 140, `+${finalCoins} 🪙`);
+      renderHeader();
+    }
+
+    function renderHeader() {
+      const { cur, pct } = getRankInfo(state.user.xp);
+      document.getElementById('hdrRankBadge').textContent = `${cur.badge} • ${cur.title}`;
+      document.getElementById('hdrXpBar').style.width = `${pct}%`;
+      document.getElementById('hdrXpText').textContent = `${state.user.xp} XP`;
+      document.getElementById('hdrCoins').textContent = state.user.coins;
+      document.getElementById('hdrShields').textContent = state.user.shields;
+      document.getElementById('hdrStreak').textContent = `${state.user.lunarStreak} kun`;
+      document.getElementById('shopShieldCount').textContent = `${state.user.shields} ta 🛡️`;
+
+      const combo = getTodayComboCount();
+      const pill = document.getElementById('mDriveComboPill');
+      const txt = document.getElementById('mDriveComboText');
+      if (combo >= 3) {
+        pill.className = 'w-full sm:w-auto justify-center px-3 py-1.5 rounded-xl text-xs font-mono font-bold tabular-nums flex items-center gap-1.5 accent-bg-soft accent-text';
+        txt.textContent = `M-DRIVE COMBO (${combo}) +25% 🪙`;
+      } else {
+        pill.className = 'w-full sm:w-auto justify-center px-3 py-1.5 rounded-xl border text-xs font-mono font-bold tabular-nums flex items-center gap-1.5';
+        txt.textContent = `COMBO ${combo}/3`;
+      }
+
+      const ebBtn = document.getElementById('cmdEarlyBirdBtn');
+      const ebLbl = document.getElementById('cmdEarlyBirdLabel');
+      if (isEarlyBirdActiveToday()) {
+        ebBtn.classList.add('accent-bg-soft', 'accent-text');
+        ebLbl.textContent = 'Early Bird 2x FAOL';
+      } else {
+        ebBtn.classList.remove('accent-bg-soft', 'accent-text');
+        ebLbl.textContent = 'Early Bird 2x';
+      }
+    }
+
+    // ==================== CUSTOM SVGs: BMW TACHOMETER & ARC-REACTOR ====================
+    function getMonthCompletionStats(year, month) {
+      const dim = new Date(year, month + 1, 0).getDate();
+      const todayKey = toDateKey(new Date());
+      let done = 0, total = 0;
+      const dailyPct = [];
+      for (let day = 1; day <= dim; day++) {
+        const d = new Date(year, month, day);
+        const k = toDateKey(d), dow = d.getDay();
+        let dTotal = 0, dDone = 0;
+        state.habits.forEach(h => {
+          if (h.daysOfWeek.includes(dow)) {
+            dTotal++;
+            if (h.logs && h.logs[k]) dDone++;
+            if (k <= todayKey) { total++; if (h.logs && h.logs[k]) done++; }
+          }
+        });
+        dailyPct.push(dTotal ? Math.round((dDone / dTotal) * 100) : 0);
+      }
+      return { done, total, pct: total ? Math.round((done / total) * 100) : 0, dailyPct };
+    }
+
+    function renderCustomSvgs() {
+      if (!state) return;
+      const now = new Date();
+      const todayKey = toDateKey(now), dow = now.getDay();
+      const schedToday = state.habits.filter(h => h.daysOfWeek.includes(dow));
+      const doneToday = schedToday.filter(h => h.logs && h.logs[todayKey]).length;
+      const todayPct = schedToday.length ? doneToday / schedToday.length : 0;
+      const monthStats = getMonthCompletionStats(habitViewYear, habitViewMonth);
+      const momentum = Math.min(1, todayPct * 0.65 + (monthStats.pct / 100) * 0.35 + (doneToday >= 3 ? 0.12 : 0));
+      const rpm = Math.round(900 + momentum * 6800);
+      const pct100 = Math.round(momentum * 100);
+
+      // BMW M-Cockpit Tachometer
+      const mode = pct100 >= 85 ? 'M-DRIVE 🔥' : pct100 >= 60 ? 'SPORT+' : pct100 >= 30 ? 'COMFORT' : 'ECO PRO';
+      const gear = pct100 >= 85 ? 'M6' : pct100 >= 68 ? 'M5' : pct100 >= 50 ? 'M4' : pct100 >= 30 ? 'D3' : pct100 > 0 ? 'D2' : 'D1';
+      document.getElementById('bmwModePill').textContent = mode;
+      document.getElementById('bmwGearText').textContent = gear;
+      document.getElementById('bmwRpmText').textContent = rpm.toLocaleString();
+
+      const cx = 130, cy = 128, r = 92;
+      const startDeg = -210, endDeg = 30;
+      const angleFor = frac => (startDeg + frac * (endDeg - startDeg)) * Math.PI / 180;
+      const arcPath = (f1, f2, rad) => {
+        const a1 = angleFor(f1), a2 = angleFor(f2);
+        const x1 = cx + rad * Math.cos(a1), y1 = cy + rad * Math.sin(a1);
+        const x2 = cx + rad * Math.cos(a2), y2 = cy + rad * Math.sin(a2);
+        const large = (f2 - f1) * 240 > 180 ? 1 : 0;
+        return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rad} ${rad} 0 ${large} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      };
+      let ticks = '';
+      for (let i = 0; i <= 16; i++) {
+        const f = i / 16, a = angleFor(f), major = i % 2 === 0;
+        const rIn = major ? r - 14 : r - 8;
+        const x1 = cx + rIn * Math.cos(a), y1 = cy + rIn * Math.sin(a);
+        const x2 = cx + r * Math.cos(a), y2 = cy + r * Math.sin(a);
+        const col = f >= 0.81 ? '#f43f5e' : 'rgba(var(--accent-rgb), 0.65)';
+        ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" stroke-width="${major ? 2.2 : 1.1}" />`;
+        if (major) {
+          const lx = cx + (r - 26) * Math.cos(a), ly = cy + (r - 26) * Math.sin(a) + 3.5;
+          ticks += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" fill="var(--text-secondary)" font-family="JetBrains Mono" font-size="10" font-weight="700">${i / 2}</text>`;
+        }
+      }
+      const needleDeg = startDeg + (rpm / 8000) * 240 + 90;
+      document.getElementById('bmwTachSvg').innerHTML = `
+        <path d="${arcPath(0, 1, r)}" stroke="var(--surface-subtle)" stroke-width="10" stroke-linecap="round" />
+        <path d="${arcPath(0.81, 1, r)}" stroke="rgba(244,63,94,0.65)" stroke-width="10" stroke-linecap="round" />
+        <path d="${arcPath(0, Math.min(0.99, rpm / 8000), r)}" stroke="var(--accent-primary)" stroke-width="10" stroke-linecap="round" />
+        ${ticks}
+        <g style="transform: rotate(${needleDeg.toFixed(1)}deg); transform-origin: ${cx}px ${cy}px; transition: transform 0.65s cubic-bezier(.22,1,.36,1);">
+          <line x1="${cx}" y1="${cy + 10}" x2="${cx}" y2="${cy - 76}" stroke="var(--accent-bright)" stroke-width="3" stroke-linecap="round" />
+        </g>
+        <circle cx="${cx}" cy="${cy}" r="11" fill="var(--bg-tint)" stroke="var(--accent-primary)" stroke-width="2.5" />
+        <text x="${cx}" y="${cy + 34}" text-anchor="middle" fill="var(--text-muted)" font-family="JetBrains Mono" font-size="9">×1000 RPM</text>
+      `;
+
+      // Iron Man Arc-Reactor
+      const circ = 2 * Math.PI * 66;
+      const dashOff = circ * (1 - monthStats.pct / 100);
+      document.getElementById('arcCountsText').textContent = `${monthStats.done} / ${monthStats.total}`;
+      document.getElementById('arcReactorSvg').innerHTML = `
+        <circle cx="100" cy="100" r="88" stroke="rgba(var(--accent-rgb), 0.25)" stroke-width="2" stroke-dasharray="4 6" />
+        <circle cx="100" cy="100" r="76" class="spin-slow" stroke="rgba(var(--accent-sec-rgb), 0.45)" stroke-width="2" stroke-dasharray="14 8" />
+        <circle cx="100" cy="100" r="66" stroke="var(--surface-subtle)" stroke-width="10" />
+        <circle cx="100" cy="100" r="66" stroke="var(--accent-primary)" stroke-width="10" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOff.toFixed(1)}" transform="rotate(-90 100 100)" style="transition: stroke-dashoffset 0.6s ease;" />
+        <circle cx="100" cy="100" r="46" fill="rgba(var(--accent-rgb), 0.1)" stroke="rgba(var(--accent-rgb), 0.4)" stroke-width="1.5" />
+        <text x="100" y="99" text-anchor="middle" fill="var(--accent-readable)" font-family="JetBrains Mono" font-size="26" font-weight="800">${monthStats.pct}%</text>
+        <text x="100" y="118" text-anchor="middle" fill="var(--text-muted)" font-family="JetBrains Mono" font-size="9">ARC CORE</text>
+      `;
+    }
+
+    // ==================== CHARTS (CHART.JS) ====================
+    function setAnalyticsMode(mode) {
+      analyticsMode = mode;
+      document.getElementById('chartTabDaily').classList.toggle('active', mode === 'daily');
+      document.getElementById('chartTabWeekly').classList.toggle('active', mode === 'weekly');
+      document.getElementById('analyticsSubtitle').textContent = mode === 'daily' ? 'Oylik bajarilish dinamikasi (%)' : 'Haftalar bo‘yicha o‘rtacha natija (%)';
+      updateAllChartsTheme();
+    }
+
+    function updateAllChartsTheme() {
+      if (typeof Chart === 'undefined' || !state) return;
+      const { r, g, b } = state.theme.rgb;
+      const cs = getComputedStyle(document.documentElement);
+      const secRgb = cs.getPropertyValue('--accent-sec-rgb').trim() || `${r}, ${g}, ${b}`;
+      const textCol = cs.getPropertyValue('--text-muted').trim() || '#94a3b8';
+      const gridCol = state.theme.mode === 'light-glass' ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.06)';
+
+      // 1. Habit Analytics Chart
+      const canvas = document.getElementById('analyticsChart');
+      if (canvas) {
+        const stats = getMonthCompletionStats(habitViewYear, habitViewMonth);
+        let labels, data, type;
+        if (analyticsMode === 'daily') {
+          type = 'line';
+          labels = stats.dailyPct.map((_, i) => String(i + 1));
+          data = stats.dailyPct;
+        } else {
+          type = 'bar';
+          labels = ['1-hafta', '2-hafta', '3-hafta', '4-hafta', 'Qo‘sh.'];
+          const slices = [[0,7],[7,14],[14,21],[21,28],[28,31]];
+          data = slices.map(([a, z]) => {
+            const arr = stats.dailyPct.slice(a, z);
+            return arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : 0;
+          });
+        }
+        if (analyticsChart) analyticsChart.destroy();
+        analyticsChart = new Chart(canvas, {
+          type,
+          data: {
+            labels,
+            datasets: [{
+              data,
+              borderColor: `rgb(${r},${g},${b})`,
+              backgroundColor: type === 'line' ? `rgba(${r},${g},${b},0.18)` : `rgba(${r},${g},${b},0.65)`,
+              fill: type === 'line',
+              tension: 0.36,
+              borderRadius: 8,
+              pointRadius: type === 'line' ? 2 : 0
+            }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: textCol, font: { size: 10, family: 'JetBrains Mono' } }, grid: { display: false } },
+              y: { min: 0, max: 100, ticks: { color: textCol, font: { size: 10, family: 'JetBrains Mono' }, stepSize: 25 }, grid: { color: gridCol } }
+            }
+          }
+        });
+      }
+
+      // 2. Study 7-day Chart
+      const sCanvas = document.getElementById('studyChart');
+      if (sCanvas) {
+        const labels = [], mins = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(); d.setDate(d.getDate() - i);
+          const k = toDateKey(d);
+          labels.push(JS_DAY_TO_UZ[d.getDay()]);
+          const sec = state.studySessions.filter(s => s.endedAt.slice(0, 10) === k).reduce((sum, s) => sum + s.durationSec, 0);
+          mins.push(Math.round(sec / 60));
+        }
+        if (studyChart) studyChart.destroy();
+        studyChart = new Chart(sCanvas, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ data: mins, backgroundColor: `rgba(${secRgb}, 0.72)`, borderRadius: 6 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: textCol, font: { size: 10, family: 'JetBrains Mono' } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: textCol, font: { size: 10, family: 'JetBrains Mono' } }, grid: { color: gridCol } }
+            }
+          }
+        });
+      }
+    }
+
+    // ==================== STUDY TIMER ====================
+    function getElapsedStudyMs() {
+      const t = state.studyTimer;
+      return t.accumulatedMs + (t.isRunning && t.startedAt ? (Date.now() - t.startedAt) : 0);
+    }
+    function updateStudyClockUI() {
+      const sec = Math.floor(getElapsedStudyMs() / 1000);
+      document.getElementById('studyClockDisplay').textContent = formatClock(sec);
+      const coins = Math.floor(sec / 300);
+      document.getElementById('studyRewardPreview').textContent = `Kutilayotgan mukofot: +${coins} 🪙 • +${coins * 2} XP`;
+
+      const startBtn = document.getElementById('studyStartBtn');
+      const stopBtn = document.getElementById('studyStopBtn');
+      const resetBtn = document.getElementById('studyResetBtn');
+      const hdrPill = document.getElementById('hdrTimerPill');
+
+      if (state.studyTimer.isRunning) {
+        startBtn.innerHTML = '<span>⏸</span><span>Pauza</span>';
+        stopBtn.classList.remove('hidden'); resetBtn.classList.remove('hidden');
+        hdrPill.classList.remove('hidden'); hdrPill.classList.add('flex');
+        document.getElementById('hdrTimerText').textContent = formatMMSS(sec);
+      } else if (sec > 0) {
+        startBtn.innerHTML = '<span>▶</span><span>Davom etish</span>';
+        stopBtn.classList.remove('hidden'); resetBtn.classList.remove('hidden');
+        hdrPill.classList.add('hidden'); hdrPill.classList.remove('flex');
+      } else {
+        startBtn.innerHTML = '<span>▶</span><span>Darsni boshlash</span>';
+        stopBtn.classList.add('hidden'); resetBtn.classList.add('hidden');
+        hdrPill.classList.add('hidden'); hdrPill.classList.remove('flex');
+      }
+    }
+    function toggleStudyTimer() {
+      const t = state.studyTimer;
+      t.subject = document.getElementById('studySubjectInput').value.trim() || 'Umumiy dars';
+      if (t.isRunning) {
+        t.accumulatedMs += Date.now() - t.startedAt;
+        t.startedAt = null;
+        t.isRunning = false;
+      } else {
+        t.startedAt = Date.now();
+        t.isRunning = true;
+      }
+      saveState();
+      updateStudyClockUI();
+    }
+    function stopAndSaveStudy() {
+      const sec = Math.floor(getElapsedStudyMs() / 1000);
+      if (sec < 10) { showToast('Kamida 10 soniya dars qiling'); return; }
+      const subject = document.getElementById('studySubjectInput').value.trim() || state.studyTimer.subject || 'Umumiy dars';
+      state.studySessions.unshift({ id: uid('s'), subject, durationSec: sec, endedAt: new Date().toISOString() });
+      const coins = Math.floor(sec / 300);
+      state.studyTimer = { isRunning: false, startedAt: null, accumulatedMs: 0, subject };
+      if (coins > 0) awardRewards(coins, coins * 2);
+      saveState();
+      updateStudyClockUI();
+      renderStudyStats();
+      showToast(`✅ Dars saqlandi (${formatDur(sec)})${coins > 0 ? ` • +${coins} 🪙` : ''}`);
+    }
+    function resetStudyTimer() {
+      state.studyTimer.isRunning = false; state.studyTimer.startedAt = null; state.studyTimer.accumulatedMs = 0;
+      saveState(); updateStudyClockUI();
+    }
+    function jumpToStudyTimer() {
+      switchPage('dashboard');
+      document.getElementById('studyTimerSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function deleteStudySession(id) {
+      state.studySessions = state.studySessions.filter(s => s.id !== id);
+      saveState(); renderStudyStats();
+    }
+    function renderStudyStats() {
+      const todayKey = toDateKey(new Date());
+      const now = Date.now(), weekAgo = now - 7 * 86400000;
+      const monthPrefix = todayKey.slice(0, 7);
+      let tSec = 0, wSec = 0, mSec = 0, totalSec = 0;
+      state.studySessions.forEach(s => {
+        totalSec += s.durationSec;
+        const dKey = s.endedAt.slice(0, 10);
+        if (dKey === todayKey) tSec += s.durationSec;
+        if (new Date(s.endedAt).getTime() >= weekAgo) wSec += s.durationSec;
+        if (dKey.startsWith(monthPrefix)) mSec += s.durationSec;
+      });
+      document.getElementById('statStudyToday').textContent = formatDur(tSec);
+      document.getElementById('statStudyWeek').textContent = formatDur(wSec);
+      document.getElementById('statStudyMonth').textContent = formatDur(mSec);
+      document.getElementById('statStudyAvg').textContent = state.studySessions.length ? formatDur(totalSec / state.studySessions.length) : '0d';
+
+      const list = document.getElementById('studySessionsList');
+      list.innerHTML = state.studySessions.length ? state.studySessions.slice(0, 8).map(s => `
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div class="min-w-0">
+            <div class="font-semibold truncate">${escapeHtml(s.subject)}</div>
+            <div class="font-mono text-[10px]" style="color: var(--text-muted)">${s.endedAt.slice(0, 10)}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-mono font-bold accent-text">${formatDur(s.durationSec)}</span>
+            <button onclick="deleteStudySession('${s.id}')" class="text-[10px] opacity-60 hover:opacity-100">✕</button>
+          </div>
+        </div>`).join('') : `<div class="text-xs text-center py-2" style="color: var(--text-muted)">Hali dars sessiyalari yo‘q</div>`;
+      updateAllChartsTheme();
+    }
+
+    // ==================== MONTHLY HABIT GRID ====================
+    function shiftHabitMonth(delta) {
+      habitViewMonth += delta;
+      if (habitViewMonth < 0) { habitViewMonth = 11; habitViewYear--; }
+      if (habitViewMonth > 11) { habitViewMonth = 0; habitViewYear++; }
+      renderHabitGrid(); renderCustomSvgs(); updateAllChartsTheme();
+    }
+    function jumpHabitToday() {
+      const n = new Date(); habitViewYear = n.getFullYear(); habitViewMonth = n.getMonth();
+      renderHabitGrid(); renderCustomSvgs(); updateAllChartsTheme();
+    }
+    function renderHabitGrid() {
+      const dim = new Date(habitViewYear, habitViewMonth + 1, 0).getDate();
+      const todayKey = toDateKey(new Date());
+      document.getElementById('habitMonthLabel').textContent = `${MONTHS_UZ[habitViewMonth]} ${habitViewYear}`;
+
+      const weekDefs = [
+        { label: '1-hafta', start: 1, end: Math.min(7, dim), varName: '--accent-rgb' },
+        { label: '2-hafta', start: 8, end: Math.min(14, dim), varName: '--accent-sec-rgb' },
+        { label: '3-hafta', start: 15, end: Math.min(21, dim), varName: '--accent-tri-rgb' },
+        { label: '4-hafta', start: 22, end: Math.min(28, dim), varName: '--accent-quad-rgb' }
+      ];
+      if (dim > 28) weekDefs.push({ label: 'Qo‘sh.', start: 29, end: dim, varName: '--accent-rgb' });
+
+      const weekRow = `<tr>
+        <th rowspan="2" class="sticky-left text-left px-2.5 sm:px-3.5 py-2 sm:py-2.5 min-w-[134px] sm:min-w-[215px] border-b border-r font-bold" style="border-color: var(--border-idle);">Odatlar</th>
+        ${weekDefs.map(w => `<th colspan="${w.end - w.start + 1}" class="px-1 py-1.5 text-center font-mono text-[10px] uppercase tracking-wider border-b border-r" style="border-color: var(--border-idle); background: rgba(var(${w.varName}), 0.14); border-top: 2px solid rgba(var(${w.varName}), 0.85);">${w.label}</th>`).join('')}
+        <th rowspan="2" class="sticky-right px-2.5 sm:px-3 py-2 sm:py-2.5 min-w-[80px] sm:min-w-[96px] text-center border-b border-l font-bold" style="border-color: var(--border-idle);">Natija</th>
+      </tr>`;
+
+      let dayCellsHead = '';
+      for (let day = 1; day <= dim; day++) {
+        const d = new Date(habitViewYear, habitViewMonth, day);
+        const k = toDateKey(d), isToday = k === todayKey;
+        dayCellsHead += `<th ${isToday ? 'data-today-col="1"' : ''} class="px-1 py-1.5 text-center border-b font-mono tabular-nums min-w-[36px] sm:min-w-[34px]" style="border-color: var(--border-idle); ${isToday ? 'background: rgba(var(--accent-rgb), 0.18); box-shadow: inset 0 -2px 0 var(--accent-primary);' : ''}">
+          <div class="text-[9px]" style="color: ${isToday ? 'var(--accent-readable)' : 'var(--text-muted)'}">${JS_DAY_TO_UZ[d.getDay()]}</div>
+          <div class="text-[11px] font-bold ${isToday ? 'accent-text' : ''}">${day}</div>
+        </th>`;
+      }
+      document.getElementById('habitGridHead').innerHTML = weekRow + `<tr>${dayCellsHead}</tr>`;
+
+      document.getElementById('habitGridBody').innerHTML = state.habits.map(h => {
+        let schedCount = 0, doneCount = 0, rowCells = '';
+        for (let day = 1; day <= dim; day++) {
+          const d = new Date(habitViewYear, habitViewMonth, day);
+          const k = toDateKey(d), dow = d.getDay(), isToday = k === todayKey;
+          const scheduled = h.daysOfWeek.includes(dow);
+          const checked = !!(h.logs && h.logs[k]);
+          if (scheduled) { schedCount++; if (checked) doneCount++; }
+          rowCells += `<td class="px-1 py-1.5 text-center border-b" style="border-color: var(--border-idle); ${isToday ? 'background: rgba(var(--accent-rgb), 0.08);' : ''}">
+            ${scheduled ? `<button type="button" onclick="toggleHabitLog('${h.id}','${k}',event)" class="habit-check ${checked ? 'checked' : ''}">${checked ? '✓' : ''}</button>` : `<span style="color: var(--text-muted); opacity: 0.35">—</span>`}
+          </td>`;
+        }
+        const pct = schedCount ? Math.round((doneCount / schedCount) * 100) : 0;
+        const totalLogged = Object.values(h.logs || {}).filter(Boolean).length;
+        const progTxt = h.progressive?.enabled ? `Bugun: ${h.progressive.base + totalLogged * h.progressive.step} ${h.progressive.unit}` : '';
+        const daysChips = h.daysOfWeek.length === 7 ? 'Har kuni' : h.daysOfWeek.map(d => JS_DAY_TO_UZ[d]).join(',');
+
+        return `<tr class="hover:bg-white/[0.02] transition-colors">
+          <td class="sticky-left px-2 sm:px-3.5 py-2 sm:py-2.5 border-b border-r" style="border-color: var(--border-idle);">
+            <div class="flex items-start justify-between gap-1 sm:gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1 sm:gap-1.5 font-bold text-[11px] sm:text-[13px]">
+                  <span class="shrink-0">${escapeHtml(h.emoji || '🎯')}</span>
+                  <span class="truncate">${escapeHtml(h.name)}</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 mt-1">
+                  <span class="font-mono text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md accent-bg-soft accent-text font-semibold">+${h.coins} 🪙</span>
+                  <span class="hidden sm:inline font-mono text-[9px]" style="color: var(--text-muted)">${daysChips}</span>
+                </div>
+                ${progTxt ? `<div class="font-mono text-[9px] sm:text-[10px] mt-1 accent-text font-semibold truncate">📈 ${escapeHtml(progTxt)}</div>` : ''}
+              </div>
+              <div class="flex flex-col sm:flex-row items-center gap-1 shrink-0">
+                <button onclick="openHabitModal('${h.id}')" class="w-6 h-6 rounded-md btn-glass text-[10px]" title="Tahrirlash">✎</button>
+                <button onclick="deleteHabit('${h.id}')" class="w-6 h-6 rounded-md btn-glass text-[10px]" title="O‘chirish">✕</button>
+              </div>
+            </div>
+          </td>
+          ${rowCells}
+          <td class="sticky-right px-2.5 sm:px-3 py-2 sm:py-2.5 border-b border-l text-center" style="border-color: var(--border-idle);">
+            <div class="font-mono text-xs font-bold tabular-nums accent-text">${pct}%</div>
+            <div class="w-full h-1.5 rounded-full overflow-hidden mt-1" style="background: var(--surface-subtle);"><div class="h-full accent-bar rounded-full" style="width: ${pct}%"></div></div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      requestAnimationFrame(() => {
+        const wrap = document.getElementById('habitTableWrap');
+        const todayTh = wrap && wrap.querySelector('[data-today-col="1"]');
+        if (wrap && todayTh && window.innerWidth < 768 && wrap.scrollLeft === 0) {
+          wrap.scrollLeft = Math.max(0, todayTh.offsetLeft - 180);
+        }
+      });
+    }
+
+    function toggleHabitLog(id, dateKey, evt) {
+      const h = state.habits.find(x => x.id === id);
+      if (!h) return;
+      if (!h.logs) h.logs = {};
+      if (h.logs[dateKey]) {
+        delete h.logs[dateKey];
+        state.user.coins = Math.max(0, state.user.coins - h.coins);
+        state.user.xp = Math.max(0, state.user.xp - h.xp);
+      } else {
+        h.logs[dateKey] = true;
+        awardRewards(h.coins, h.xp, evt);
+        if (getTodayComboCount() === 3 && dateKey === toDateKey(new Date())) {
+          playSfx('bmwRev');
+          showToast('🔥 M-DRIVE COMBO faollashdi! (+25% tanga)');
+        }
+      }
+      saveState(); renderHeader(); renderHabitGrid(); renderCustomSvgs(); updateAllChartsTheme();
+    }
+
+    let modalHabitDays = [1,2,3,4,5,6,0];
+    function renderHabitDaysRow() {
+      const order = [1,2,3,4,5,6,0];
+      document.getElementById('habitDaysRow').innerHTML = order.map(d => {
+        const active = modalHabitDays.includes(d);
+        return `<button type="button" onclick="toggleModalHabitDay(${d})" class="py-1.5 rounded-lg text-[11px] font-mono font-bold border ${active ? 'accent-bg-soft accent-text' : ''}" style="${active ? '' : 'border-color: var(--border-idle); color: var(--text-muted)'}">${JS_DAY_TO_UZ[d]}</button>`;
+      }).join('');
+    }
+    function toggleModalHabitDay(d) {
+      modalHabitDays = modalHabitDays.includes(d) ? modalHabitDays.filter(x => x !== d) : [...modalHabitDays, d];
+      if (!modalHabitDays.length) modalHabitDays = [d];
+      renderHabitDaysRow();
+    }
+    function setHabitDaysPreset(arr) { modalHabitDays = [...arr]; renderHabitDaysRow(); }
+    function toggleHabitProgFields() {
+      document.getElementById('habitProgFields').classList.toggle('hidden', !document.getElementById('habitProgToggle').checked);
+    }
+    function openHabitModal(editId = '') {
+      const h = editId ? state.habits.find(x => x.id === editId) : null;
+      document.getElementById('habitModalTitle').textContent = h ? '✎ Odatni tahrirlash' : '+ Yangi Odat';
+      document.getElementById('habitEditId').value = h ? h.id : '';
+      document.getElementById('habitEmoji').value = h ? h.emoji : '🎯';
+      document.getElementById('habitName').value = h ? h.name : '';
+      document.getElementById('habitCoins').value = h ? h.coins : 15;
+      document.getElementById('habitXp').value = h ? h.xp : 20;
+      modalHabitDays = h ? [...h.daysOfWeek] : [1,2,3,4,5,6,0];
+      document.getElementById('habitProgToggle').checked = !!(h && h.progressive?.enabled);
+      document.getElementById('habitProgBase').value = h?.progressive?.base || 15;
+      document.getElementById('habitProgStep').value = h?.progressive?.step || 1;
+      document.getElementById('habitProgUnit').value = h?.progressive?.unit || 'ta';
+      toggleHabitProgFields(); renderHabitDaysRow(); openModal('habitModal');
+    }
+    function saveHabitForm(e) {
+      e.preventDefault();
+      const id = document.getElementById('habitEditId').value;
+      const data = {
+        emoji: document.getElementById('habitEmoji').value.trim() || '🎯',
+        name: document.getElementById('habitName').value.trim(),
+        coins: Math.max(1, +document.getElementById('habitCoins').value || 15),
+        xp: Math.max(1, +document.getElementById('habitXp').value || 20),
+        daysOfWeek: [...modalHabitDays],
+        progressive: {
+          enabled: document.getElementById('habitProgToggle').checked,
+          base: +document.getElementById('habitProgBase').value || 15,
+          step: +document.getElementById('habitProgStep').value || 1,
+          unit: document.getElementById('habitProgUnit').value.trim() || 'ta'
+        }
+      };
+      if (id) {
+        const idx = state.habits.findIndex(x => x.id === id);
+        if (idx >= 0) state.habits[idx] = { ...state.habits[idx], ...data };
+      } else {
+        state.habits.push({ id: uid('h'), ...data, logs: {} });
+      }
+      saveState(); closeModal('habitModal'); renderHabitGrid(); renderCustomSvgs(); updateAllChartsTheme();
+    }
+    function deleteHabit(id) {
+      state.habits = state.habits.filter(x => x.id !== id);
+      saveState(); renderHabitGrid(); renderCustomSvgs(); updateAllChartsTheme();
+    }
+
+    // ==================== LAUNCH CONTROL (15m) ====================
+    function openLaunchControl() { updateLaunchUI(); openModal('launchModal'); }
+    function updateLaunchUI() {
+      document.getElementById('launchTimeText').textContent = formatMMSS(launchSecLeft);
+      const circ = 427.25;
+      document.getElementById('launchRing').style.strokeDashoffset = (circ * (1 - launchSecLeft / 900)).toFixed(1);
+      document.getElementById('launchToggleBtn').textContent = launchRunning ? '⏸ Pauza' : '▶ Boshlash';
+    }
+    function toggleLaunchTimer() {
+      if (launchRunning) {
+        clearInterval(launchInterval); launchRunning = false;
+      } else {
+        playSfx('bmwRev');
+        launchRunning = true;
+        launchInterval = setInterval(() => {
+          launchSecLeft--;
+          if (launchSecLeft <= 0) {
+            clearInterval(launchInterval); launchRunning = false; launchSecLeft = 900;
+            awardRewards(15, 20); saveState(); closeModal('launchModal');
+            showToast('🏎️ Launch Control yakunlandi! +15 🪙 • +20 XP');
+          }
+          updateLaunchUI();
+        }, 1000);
+      }
+      updateLaunchUI();
+    }
+    function resetLaunchControl() { clearInterval(launchInterval); launchRunning = false; launchSecLeft = 900; updateLaunchUI(); }
+
+    // ==================== EARLY BIRD 2X (100% SILENT 3-STEP PROTOCOL) ====================
+    function isInEarlyBirdWindow() { const h = new Date().getHours(); return h >= 5 && h < 9; }
+    function openEarlyBird() {
+      document.getElementById('ebTestModeToggle').checked = !!state.earlyBirdFlow.testMode;
+      renderEarlyBirdModal();
+      openModal('earlyBirdModal');
+    }
+    function closeEarlyBird() { closeModal('earlyBirdModal'); }
+    function onEbTestModeChange() {
+      state.earlyBirdFlow.testMode = document.getElementById('ebTestModeToggle').checked;
+      saveState(); renderEarlyBirdModal();
+    }
+    function nextEbStroopPrompt() {
+      ebStroopWordIdx = Math.floor(Math.random() * EB_STROOP_COLORS.length);
+      let c = Math.floor(Math.random() * EB_STROOP_COLORS.length);
+      if (c === ebStroopWordIdx) c = (c + 1) % EB_STROOP_COLORS.length;
+      ebStroopColorIdx = c;
+    }
+    function startEbStroop() {
+      ebStroopDone = 0; ebStroopTarget = 12;
+      state.earlyBirdFlow.stage = 'stroop';
+      nextEbStroopPrompt(); saveState(); renderEarlyBirdModal();
+    }
+    function answerEbStroop(chosenIdx) {
+      if (chosenIdx === ebStroopColorIdx) {
+        ebStroopDone++;
+        if (ebStroopDone >= ebStroopTarget) {
+          const waitMs = state.earlyBirdFlow.testMode ? 15000 : 10 * 60 * 1000;
+          state.earlyBirdFlow.stage = 'waiting';
+          state.earlyBirdFlow.waitEndsAt = Date.now() + waitMs;
+          state.earlyBirdFlow.checkinEndsAt = null;
+          saveState(); syncEarlyBirdTicker(); renderEarlyBirdModal();
+          return;
+        }
+      } else {
+        ebStroopTarget = Math.min(20, ebStroopTarget + 1);
+        showToast('Diqqat! So‘zni emas, matn RANGINI tanlang (+1 savol)');
+      }
+      nextEbStroopPrompt(); renderEarlyBirdModal();
+    }
+    function tapEbCheckinCell(idx) {
+      if (idx !== ebCheckinActiveCell) return;
+      ebCheckinDone++;
+      if (ebCheckinDone >= 5) {
+        state.user.earlyBirdDate = toDateKey(new Date());
+        state.earlyBirdFlow = { stage: 'idle', testMode: state.earlyBirdFlow.testMode, waitEndsAt: null, checkinEndsAt: null };
+        saveState(); renderHeader(); syncEarlyBirdTicker(); renderEarlyBirdModal();
+        showToast('🌅 Early Bird 2x faollashdi! Bugun barcha tangalar 2x.');
+        return;
+      }
+      let next = Math.floor(Math.random() * 9);
+      if (next === ebCheckinActiveCell) next = (next + 1) % 9;
+      ebCheckinActiveCell = next;
+      renderEarlyBirdModal();
+    }
+    function syncEarlyBirdTicker() {
+      const f = state.earlyBirdFlow;
+      const pill = document.getElementById('hdrEbPill');
+      const txt = document.getElementById('hdrEbText');
+      if (f.stage === 'waiting' && f.waitEndsAt) {
+        const rem = Math.ceil((f.waitEndsAt - Date.now()) / 1000);
+        if (rem <= 0) {
+          f.stage = 'checkin';
+          f.checkinEndsAt = Date.now() + 3 * 60 * 1000;
+          ebCheckinDone = 0; ebCheckinActiveCell = Math.floor(Math.random() * 9);
+          saveState();
+          if (!document.getElementById('earlyBirdModal').classList.contains('hidden')) renderEarlyBirdModal();
+        } else {
+          pill.classList.remove('hidden'); pill.classList.add('flex');
+          txt.textContent = formatMMSS(rem);
+          const el = document.getElementById('ebWaitCountdown');
+          if (el) el.textContent = formatMMSS(rem);
+          return;
+        }
+      }
+      if (f.stage === 'checkin' && f.checkinEndsAt) {
+        const rem = Math.ceil((f.checkinEndsAt - Date.now()) / 1000);
+        if (rem <= 0) {
+          f.stage = 'expired'; f.waitEndsAt = null; f.checkinEndsAt = null;
+          saveState();
+          pill.classList.add('hidden'); pill.classList.remove('flex');
+          if (!document.getElementById('earlyBirdModal').classList.contains('hidden')) renderEarlyBirdModal();
+        } else {
+          pill.classList.remove('hidden'); pill.classList.add('flex');
+          txt.textContent = `🎯 ${formatMMSS(rem)}`;
+          const el = document.getElementById('ebCheckinCountdown');
+          if (el) el.textContent = formatMMSS(rem);
+        }
+        return;
+      }
+      pill.classList.add('hidden'); pill.classList.remove('flex');
+    }
+
+    function renderEarlyBirdModal() {
+      const f = state.earlyBirdFlow;
+      const inWin = isInEarlyBirdWindow() || f.testMode;
+      document.getElementById('ebWindowText').textContent = isEarlyBirdActiveToday()
+        ? '✅ Bugun uchun 2x bonus allaqachon faol!'
+        : (inWin ? '🟢 Uyg‘onish oynasi ochiq (100% jim rejim)' : '🔒 Faqat 05:00–09:00 oralig‘ida (yoki Test rejimini yoqing)');
+
+      const setInd = (n, active) => {
+        const el = document.getElementById(`ebStepInd${n}`);
+        el.className = active ? 'px-1 py-2 rounded-xl border accent-bg-soft accent-text font-bold truncate' : 'px-1 py-2 rounded-xl border truncate';
+        el.style.borderColor = active ? '' : 'var(--border-idle)';
+        el.style.color = active ? '' : 'var(--text-muted)';
+      };
+      setInd(1, f.stage === 'idle' || f.stage === 'stroop' || f.stage === 'expired');
+      setInd(2, f.stage === 'waiting');
+      setInd(3, f.stage === 'checkin');
+
+      const body = document.getElementById('ebStepBody');
+      if (isEarlyBirdActiveToday()) {
+        body.innerHTML = `<div class="p-4 rounded-2xl accent-bg-soft text-center space-y-1"><div class="text-2xl">🌅</div><div class="font-bold text-sm accent-text">Early Bird 2x Faol!</div><div class="text-xs" style="color: var(--text-secondary)">Bugun bajarilgan barcha odat va vazifalar 2 barobar tanga beradi.</div></div>`;
+        return;
+      }
+      if (f.stage === 'expired') {
+        body.innerHTML = `<div class="p-4 rounded-2xl border text-center space-y-3" style="background: rgba(244,63,94,0.1); border-color: rgba(244,63,94,0.35);">
+          <div class="text-sm font-bold text-rose-400">⏳ 3 daqiqalik Check-in oynasi tugadi</div>
+          <p class="text-xs" style="color: var(--text-secondary)">Qayta uxlab qolmaslik uchun protokolni boshidan boshlang.</p>
+          <button onclick="startEbStroop()" class="btn-accent px-4 py-2 text-xs">Qayta boshlash</button>
+        </div>`;
+        return;
+      }
+      if (f.stage === 'idle') {
+        body.innerHTML = `<div class="p-4 rounded-2xl border space-y-2.5 text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <p><strong>1-bosqich:</strong> 12 ta Stroop rang-so‘z sinovi (miyani uyg‘otadi).</p>
+          <p><strong>2-bosqich:</strong> ${f.testMode ? '15 soniyalik' : '10 daqiqalik'} yotoqdan turish oynasi (fonda ketadi).</p>
+          <p><strong>3-bosqich:</strong> 3 daqiqa ichida 5 ta nuqtani bosib tasdiqlash.</p>
+          <button ${inWin ? '' : 'disabled'} onclick="startEbStroop()" class="btn-accent w-full py-2.5 text-sm mt-2 ${inWin ? '' : 'opacity-40 cursor-not-allowed'}">🌅 Protokolni boshlash</button>
+        </div>`;
+        return;
+      }
+      if (f.stage === 'stroop') {
+        const word = EB_STROOP_COLORS[ebStroopWordIdx].label;
+        const colorHex = EB_STROOP_COLORS[ebStroopColorIdx].hex;
+        body.innerHTML = `<div class="p-4 rounded-2xl border space-y-3 text-center" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div class="flex justify-between text-[11px] font-mono" style="color: var(--text-muted)"><span>SO‘ZNI EMAS, RANGINI TANLANG</span><span>${ebStroopDone} / ${ebStroopTarget}</span></div>
+          <div class="text-3xl sm:text-4xl font-extrabold tracking-widest py-3" style="color: ${colorHex}">${word}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            ${EB_STROOP_COLORS.map((c, idx) => `<button type="button" onclick="answerEbStroop(${idx})" class="btn-glass py-2.5 px-2 text-xs font-bold text-center ${idx === 4 ? 'col-span-2 sm:col-span-1' : ''}">${c.label}</button>`).join('')}
+          </div>
+        </div>`;
+        return;
+      }
+      if (f.stage === 'waiting') {
+        const rem = Math.max(0, Math.ceil((f.waitEndsAt - Date.now()) / 1000));
+        body.innerHTML = `<div class="p-5 rounded-2xl border text-center space-y-2.5" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div class="text-xs font-semibold accent-text">2-bosqich: Yotoqdan turish oynasi</div>
+          <div id="ebWaitCountdown" class="font-mono text-4xl font-extrabold tabular-nums accent-text">${formatMMSS(rem)}</div>
+          <p class="text-xs" style="color: var(--text-secondary)">Yuzingizni yuving, suv iching. Vaqt tugagach <strong>3 daqiqalik</strong> Final Check-in ochiladi. Oynani yopsangiz ham taymer yuqori panelda ketadi.</p>
+        </div>`;
+        return;
+      }
+      if (f.stage === 'checkin') {
+        const rem = Math.max(0, Math.ceil((f.checkinEndsAt - Date.now()) / 1000));
+        body.innerHTML = `<div class="p-4 rounded-2xl border space-y-3 text-center" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div class="flex justify-between text-xs font-mono"><span class="accent-text font-bold">🎯 FINAL CHECK-IN (${ebCheckinDone}/5)</span><span id="ebCheckinCountdown" class="text-rose-400 font-bold">${formatMMSS(rem)}</span></div>
+          <div class="grid grid-cols-3 gap-2 max-w-[230px] mx-auto">
+            ${Array.from({ length: 9 }, (_, i) => `<button type="button" onclick="tapEbCheckinCell(${i})" class="h-14 rounded-xl border text-xl font-bold transition-all ${i === ebCheckinActiveCell ? 'btn-accent scale-105' : 'btn-glass opacity-40'}">${i === ebCheckinActiveCell ? '🎯' : '•'}</button>`).join('')}
+          </div>
+        </div>`;
+      }
+    }
+
+    // ==================== SOS & TRUTH MIRROR ====================
+    function openSosModal() {
+      sosSecLeft = 120;
+      document.getElementById('sosTimerText').textContent = '02:00';
+      document.querySelectorAll('.sos-check').forEach(c => c.checked = false);
+      openModal('sosModal');
+    }
+    function closeSosModal() { clearInterval(sosInterval); sosInterval = null; closeModal('sosModal'); }
+    function startSosTimer() {
+      if (sosInterval) return;
+      sosInterval = setInterval(() => {
+        sosSecLeft--;
+        document.getElementById('sosTimerText').textContent = formatMMSS(sosSecLeft);
+        if (sosSecLeft <= 0) { clearInterval(sosInterval); sosInterval = null; showToast('🚨 2 daqiqa tugadi! Endi fokusga qayting.'); }
+      }, 1000);
+    }
+    function completeSosProtocol() {
+      const allChecked = Array.from(document.querySelectorAll('.sos-check')).every(c => c.checked);
+      if (!allChecked) { showToast('Avval 3 ta harakatni belgilang'); return; }
+      closeSosModal();
+      awardRewards(10, 15);
+      saveState();
+      showToast('🚨 SOS Protokol bajarildi! +10 🪙');
+    }
+
+    function openTruthMirror() {
+      let sched = 0, done = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(); d.setDate(d.getDate() - i);
+        const k = toDateKey(d), dow = d.getDay();
+        state.habits.forEach(h => { if (h.daysOfWeek.includes(dow)) { sched++; if (h.logs && h.logs[k]) done++; } });
+      }
+      const pct = sched ? Math.round((done / sched) * 100) : 0;
+      const weekAgo = Date.now() - 7 * 86400000;
+      const studySec = state.studySessions.filter(s => new Date(s.endedAt).getTime() >= weekAgo).reduce((a, b) => a + b.durationSec, 0);
+      const bossDmg = state.bosses.reduce((sum, b) => sum + (b.maxHp - b.hp), 0);
+      const spent = state.purchases.reduce((sum, p) => sum + p.cost, 0);
+      const grade = pct >= 90 ? 'S' : pct >= 75 ? 'A' : pct >= 60 ? 'B' : pct >= 40 ? 'C' : 'F';
+
+      document.getElementById('truthMirrorBody').innerHTML = `
+        <div class="flex items-center justify-between p-4 rounded-2xl accent-bg-soft">
+          <div><div class="text-xs" style="color: var(--text-secondary)">Haftalik baho</div><div class="text-lg font-extrabold">Intizom darajasi</div></div>
+          <div class="font-mono text-5xl font-extrabold accent-text">${grade}</div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);"><div style="color: var(--text-muted)">Odatlar (7 kun)</div><div class="font-mono text-lg font-bold accent-text mt-0.5">${pct}% (${done}/${sched})</div></div>
+          <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);"><div style="color: var(--text-muted)">Dars vaqti</div><div class="font-mono text-lg font-bold mt-0.5">${formatDur(studySec)}</div></div>
+          <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);"><div style="color: var(--text-muted)">Bossga zarba</div><div class="font-mono text-lg font-bold mt-0.5">-${bossDmg} HP</div></div>
+          <div class="p-3 rounded-xl border" style="background: var(--surface-subtle); border-color: var(--border-idle);"><div style="color: var(--text-muted)">Do‘kon xarajati</div><div class="font-mono text-lg font-bold mt-0.5">${spent} 🪙</div></div>
+        </div>`;
+      openModal('truthModal');
+    }
+
+    // ==================== REFLECTION & QUEST LOG ====================
+    function selectMood(m) {
+      selectedMood = m;
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('accent-bg-soft', b.dataset.mood === m));
+    }
+    function saveTodayReflection() {
+      const text = document.getElementById('reflectionInput').value.trim();
+      if (!text) { showToast('Avval hisobot matnini yozing'); return; }
+      const todayKey = toDateKey(new Date());
+      const exists = state.reflections.find(r => r.date === todayKey);
+      if (exists) {
+        exists.text = text; exists.mood = selectedMood;
+        showToast('Bugungi hisobot yangilandi');
+      } else {
+        state.reflections.unshift({ date: todayKey, mood: selectedMood, text });
+        awardRewards(10, 15);
+        showToast('🌙 Kechki hisobot saqlandi! +10 🪙');
+      }
+      saveState(); renderReflectionState();
+    }
+    function renderReflectionState() {
+      const todayKey = toDateKey(new Date());
+      const cur = state.reflections.find(r => r.date === todayKey);
+      if (cur) {
+        document.getElementById('reflectionInput').value = cur.text;
+        selectMood(cur.mood || '🔥');
+        document.getElementById('reflectionStatusText').textContent = '✅ Bugungi hisobot saqlangan (+10 🪙 olingan)';
+      } else {
+        selectMood(selectedMood);
+      }
+      document.getElementById('tomorrowQuestInput').value = state.tomorrowQuest || '';
+    }
+    function saveTomorrowQuest() {
+      state.tomorrowQuest = document.getElementById('tomorrowQuestInput').value.trim();
+      saveState(); showToast('🧭 Quest Log saqlandi!');
+    }
+
+    // ==================== PAGE 2: TASKS, BOSSES, VAULT, FREE NOTES ====================
+    function setTasksSubView(sub) {
+      document.querySelectorAll('.sub-pill').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      ['tasks', 'bosses', 'vault', 'notes'].forEach(s => {
+        document.getElementById(`sec-${s}`).classList.toggle('hidden', sub !== 'all' && sub !== s);
+      });
+    }
+    function openTaskModal() {
+      document.getElementById('taskDeadline').value = daysOffsetKey(2);
+      openModal('taskModal');
+    }
+    function saveTaskForm(e) {
+      e.preventDefault();
+      state.tasks.unshift({
+        id: uid('t'),
+        title: document.getElementById('taskTitle').value.trim(),
+        questNote: document.getElementById('taskQuest').value.trim(),
+        deadline: document.getElementById('taskDeadline').value,
+        priority: document.getElementById('taskPriority').value,
+        category: document.getElementById('taskCategory').value.trim() || 'Umumiy',
+        coins: +document.getElementById('taskCoins').value || 25,
+        xp: 30, done: false
+      });
+      e.target.reset(); saveState(); closeModal('taskModal'); renderTasks();
+    }
+    function toggleTask(id, evt) {
+      const t = state.tasks.find(x => x.id === id);
+      if (!t) return;
+      t.done = !t.done;
+      if (t.done) awardRewards(t.coins, t.xp, evt);
+      else { state.user.coins = Math.max(0, state.user.coins - t.coins); renderHeader(); }
+      saveState(); renderTasks();
+    }
+    function deleteTask(id) { state.tasks = state.tasks.filter(x => x.id !== id); saveState(); renderTasks(); }
+    function renderTasks() {
+      const st = document.getElementById('taskFilterStatus').value;
+      const pr = document.getElementById('taskFilterPrio').value;
+      const list = state.tasks.filter(t => (st === 'all' || (st === 'done' ? t.done : !t.done)) && (pr === 'all' || t.priority === pr));
+      const prioMap = { high: ['Yuqori', 'text-rose-400'], medium: ['O‘rta', 'accent-text'], low: ['Past', 'opacity-70'] };
+      const todayMs = new Date(toDateKey(new Date())).getTime();
+
+      document.getElementById('tasksList').innerHTML = list.length ? list.map(t => {
+        const diffDays = Math.round((new Date(t.deadline).getTime() - todayMs) / 86400000);
+        const dlLabel = diffDays < 0 ? `${Math.abs(diffDays)} kun o‘tdi` : diffDays === 0 ? 'Bugun' : `${diffDays} kun qoldi`;
+        const [pTxt, pCls] = prioMap[t.priority] || ['O‘rta', ''];
+        return `<div class="p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${t.done ? 'opacity-60' : ''}" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div class="flex items-start gap-3 min-w-0 flex-1">
+            <button onclick="toggleTask('${t.id}',event)" class="habit-check shrink-0 mt-0.5 ${t.done ? 'checked' : ''}">${t.done ? '✓' : ''}</button>
+            <div class="min-w-0">
+              <div class="font-bold text-sm ${t.done ? 'line-through' : ''}">${escapeHtml(t.title)}</div>
+              ${t.questNote ? `<div class="text-xs mt-0.5" style="color: var(--text-secondary)">🧭 ${escapeHtml(t.questNote)}</div>` : ''}
+              <div class="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] font-mono">
+                <span class="${diffDays < 0 && !t.done ? 'text-rose-400 font-bold' : ''}" style="color: var(--text-muted)">📅 ${t.deadline} (${dlLabel})</span>
+                <span class="${pCls} font-bold">• ${pTxt}</span>
+                <span class="px-1.5 py-0.5 rounded-md border" style="border-color: var(--border-idle)">${escapeHtml(t.category)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-mono text-xs font-bold px-2 py-1 rounded-lg accent-bg-soft accent-text">+${t.coins} 🪙</span>
+            <button onclick="deleteTask('${t.id}')" class="w-7 h-7 rounded-lg btn-glass text-xs">✕</button>
+          </div>
+        </div>`;
+      }).join('') : `<div class="text-xs text-center py-6" style="color: var(--text-muted)">Hozircha mos vazifalar yo‘q</div>`;
+    }
+
+    // Boss Fight
+    function openBossModal() { openModal('bossModal'); }
+    function saveBossForm(e) {
+      e.preventDefault();
+      state.bosses.unshift({
+        id: uid('b'), name: document.getElementById('bossName').value.trim(),
+        subtitle: document.getElementById('bossSubtitle').value.trim() || 'Exam Boss',
+        hp: 100, maxHp: 100, rewardCoins: +document.getElementById('bossCoins').value || 200,
+        rewardXp: +document.getElementById('bossXp').value || 250, hits: []
+      });
+      e.target.reset(); saveState(); closeModal('bossModal'); renderBosses();
+    }
+    function strikeBoss(id, dmg, evt) {
+      const b = state.bosses.find(x => x.id === id);
+      if (!b || b.hp <= 0) return;
+      const inp = document.getElementById(`bossHitNote_${id}`);
+      const note = inp ? inp.value.trim() : '';
+      b.hp = Math.max(0, b.hp - dmg);
+      b.hits.unshift({ note: note || `Zarba (-${dmg}% HP)`, dmg, date: toDateKey(new Date()) });
+      playSfx('bossHit');
+      const card = document.getElementById(`bossCard_${id}`);
+      if (card) { card.classList.remove('boss-shake'); void card.offsetWidth; card.classList.add('boss-shake'); }
+      if (b.hp === 0) {
+        awardRewards(b.rewardCoins, b.rewardXp, evt);
+        showToast(`🏆 BOSS MAG‘LUB ETILDI: ${b.name}! +${b.rewardCoins} 🪙`);
+      } else {
+        showToast(`⚔️ ${b.name} -${dmg}% HP!`);
+      }
+      saveState(); renderBosses();
+    }
+    function deleteBoss(id) { state.bosses = state.bosses.filter(x => x.id !== id); saveState(); renderBosses(); }
+    function renderBosses() {
+      document.getElementById('bossesGrid').innerHTML = state.bosses.map(b => {
+        const pct = Math.round((b.hp / b.maxHp) * 100);
+        const defeated = b.hp <= 0;
+        return `<div id="bossCard_${b.id}" class="p-4 rounded-2xl border space-y-3" style="background: var(--surface-subtle); border-color: ${defeated ? 'var(--accent-primary)' : 'var(--border-idle)'};">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-extrabold text-sm flex items-center gap-1.5"><span>${defeated ? '🏆' : '👾'}</span><span>${escapeHtml(b.name)}</span></div>
+              <div class="text-xs" style="color: var(--text-muted)">${escapeHtml(b.subtitle)} • Mukofot: +${b.rewardCoins} 🪙</div>
+            </div>
+            <button onclick="deleteBoss('${b.id}')" class="w-7 h-7 rounded-lg btn-glass text-xs">✕</button>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between font-mono text-xs font-bold"><span>HP</span><span class="${pct <= 30 ? 'text-rose-400' : 'accent-text'}">${b.hp} / ${b.maxHp}</span></div>
+            <div class="w-full h-2.5 rounded-full overflow-hidden" style="background: rgba(0,0,0,0.3);"><div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background: linear-gradient(90deg, #f43f5e, var(--accent-primary));"></div></div>
+          </div>
+          ${defeated ? `<div class="p-2 rounded-xl accent-bg-soft text-center text-xs font-bold accent-text">G‘ALABA! Boss mag‘lub etildi</div>` : `
+            <input id="bossHitNote_${b.id}" placeholder="Qaysi mavzu/bob tugadi?" class="hud-input w-full px-2.5 py-1.5 text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="strikeBoss('${b.id}',10,event)" class="btn-glass py-2 text-xs font-bold">⚔️ Zarba (-10%)</button>
+              <button onclick="strikeBoss('${b.id}',25,event)" class="btn-accent py-2 text-xs">⚡ Kritik (-25%)</button>
+            </div>`}
+          <div class="space-y-1 max-h-[82px] overflow-y-auto text-[11px]" style="color: var(--text-muted)">
+            ${b.hits.slice(0, 4).map(h => `<div class="flex justify-between"><span>• ${escapeHtml(h.note)}</span><span class="font-mono text-rose-400">-${h.dmg}</span></div>`).join('')}
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // Retake Vault
+    function openVaultConfigModal() {
+      document.getElementById('vaultCfgName').value = state.retakeVault.goalName;
+      document.getElementById('vaultCfgTarget').value = state.retakeVault.target;
+      document.getElementById('vaultCfgCurrency').value = state.retakeVault.currency;
+      openModal('vaultConfigModal');
+    }
+    function saveVaultConfig(e) {
+      e.preventDefault();
+      state.retakeVault.goalName = document.getElementById('vaultCfgName').value.trim();
+      state.retakeVault.target = Math.max(1, +document.getElementById('vaultCfgTarget').value);
+      state.retakeVault.currency = document.getElementById('vaultCfgCurrency').value;
+      saveState(); closeModal('vaultConfigModal'); renderVault();
+    }
+    function addVaultDeposit(e) {
+      e.preventDefault();
+      const amount = +document.getElementById('vaultAddAmount').value;
+      const note = document.getElementById('vaultAddNote').value.trim() || 'Kirim';
+      if (!amount || amount <= 0) return;
+      state.retakeVault.current += amount;
+      state.retakeVault.logs.unshift({ id: uid('v'), amount, note, date: toDateKey(new Date()) });
+      document.getElementById('vaultAddAmount').value = '';
+      document.getElementById('vaultAddNote').value = '';
+      saveState(); renderVault(); showToast(`💰 Vaultga +${amount.toLocaleString()} ${state.retakeVault.currency} qo‘shildi`);
+    }
+    function renderVault() {
+      const v = state.retakeVault;
+      const pct = Math.min(100, Math.round((v.current / Math.max(1, v.target)) * 100));
+      document.getElementById('vaultGoalTitle').textContent = v.goalName;
+      document.getElementById('vaultCurrentText').textContent = `${v.current.toLocaleString()} ${v.currency}`;
+      document.getElementById('vaultTargetText').textContent = `${v.target.toLocaleString()} ${v.currency} (${pct}%)`;
+      document.getElementById('vaultProgressBar').style.width = `${pct}%`;
+      document.getElementById('vaultLogsList').innerHTML = v.logs.slice(0, 8).map(l => `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl border text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <span class="truncate">${escapeHtml(l.note)} <span class="font-mono text-[10px] opacity-60">(${l.date})</span></span>
+          <span class="font-mono font-bold accent-text shrink-0">+${l.amount.toLocaleString()}</span>
+        </div>`).join('');
+    }
+
+    // Erkin Notes (Zero Coins, Zero XP, Zero Penalties)
+    function addFreeNote(type) {
+      const n = type === 'checklist'
+        ? { id: uid('n'), type: 'checklist', title: 'Yangi ro‘yxat', items: [{ id: uid('i'), text: 'Birinchi band', checked: false }], pinned: false, updatedAt: new Date().toISOString() }
+        : { id: uid('n'), type: 'text', title: 'Yangi eslatma', content: '', pinned: false, updatedAt: new Date().toISOString() };
+      state.notes.unshift(n); saveState(); renderNotes();
+    }
+    function updateNoteField(id, field, val) {
+      const n = state.notes.find(x => x.id === id);
+      if (n) { n[field] = val; n.updatedAt = new Date().toISOString(); saveState(); }
+    }
+    function togglePinNote(id) {
+      const n = state.notes.find(x => x.id === id);
+      if (n) { n.pinned = !n.pinned; saveState(); renderNotes(); }
+    }
+    function deleteNote(id) { state.notes = state.notes.filter(x => x.id !== id); saveState(); renderNotes(); }
+    function toggleNoteItem(noteId, itemId) {
+      const n = state.notes.find(x => x.id === noteId);
+      const it = n?.items?.find(i => i.id === itemId);
+      if (it) { it.checked = !it.checked; saveState(); renderNotes(); }
+    }
+    function addNoteItem(noteId, e) {
+      e.preventDefault();
+      const inp = document.getElementById(`noteAdd_${noteId}`);
+      const txt = inp?.value.trim();
+      const n = state.notes.find(x => x.id === noteId);
+      if (n && txt) { n.items.push({ id: uid('i'), text: txt, checked: false }); inp.value = ''; saveState(); renderNotes(); }
+    }
+    function deleteNoteItem(noteId, itemId) {
+      const n = state.notes.find(x => x.id === noteId);
+      if (n) { n.items = n.items.filter(i => i.id !== itemId); saveState(); renderNotes(); }
+    }
+    function renderNotes() {
+      const sorted = [...state.notes].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+      document.getElementById('notesGrid').innerHTML = sorted.map(n => `
+        <div class="p-4 rounded-2xl border flex flex-col gap-2.5" style="background: var(--surface-subtle); border-color: ${n.pinned ? 'var(--accent-primary)' : 'var(--border-idle)'};">
+          <div class="flex items-center justify-between gap-2">
+            <input value="${escapeHtml(n.title)}" onchange="updateNoteField('${n.id}','title',this.value)" class="bg-transparent font-bold text-sm w-full outline-none" />
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="togglePinNote('${n.id}')" class="w-6 h-6 rounded-md btn-glass text-[11px] ${n.pinned ? 'accent-text' : 'opacity-50'}" title="Qadash">📌</button>
+              <button onclick="deleteNote('${n.id}')" class="w-6 h-6 rounded-md btn-glass text-[11px]">✕</button>
+            </div>
+          </div>
+          ${n.type === 'text'
+            ? `<textarea rows="4" onchange="updateNoteField('${n.id}','content',this.value)" class="hud-input w-full p-2.5 text-xs resize-y" placeholder="Erkin matn...">${escapeHtml(n.content)}</textarea>`
+            : `<div class="space-y-1.5">
+                <div class="text-[10px] font-mono" style="color: var(--text-muted)">${n.items.filter(i => i.checked).length}/${n.items.length} bajarildi</div>
+                ${n.items.map(it => `<div class="flex items-center justify-between gap-2 text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+                    <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleNoteItem('${n.id}','${it.id}')" />
+                    <span class="${it.checked ? 'line-through opacity-55' : ''} truncate">${escapeHtml(it.text)}</span>
+                  </label>
+                  <button onclick="deleteNoteItem('${n.id}','${it.id}')" class="text-[10px] opacity-50 hover:opacity-100">✕</button>
+                </div>`).join('')}
+                <form onsubmit="addNoteItem('${n.id}',event)" class="flex gap-1.5 pt-1">
+                  <input id="noteAdd_${n.id}" placeholder="+ Band qo‘shish" class="hud-input flex-1 px-2.5 py-1 text-xs" />
+                  <button type="submit" class="btn-glass px-2.5 py-1 text-xs font-bold">+</button>
+                </form>
+              </div>`}
+        </div>`).join('');
+    }
+
+    // ==================== PAGE 3: SHOP & PENALTIES ====================
+    function buyVibraniumShield() {
+      if (state.user.coins < 120) { showToast('Tangalar yetarli emas (120 🪙 kerak)'); return; }
+      state.user.coins -= 120;
+      state.user.shields++;
+      state.purchases.unshift({ id: uid('p'), name: '🛡️ Vibranium Qalqon', cost: 120, date: new Date().toLocaleString() });
+      playSfx('purchase'); saveState(); renderHeader(); renderShop();
+      showToast('🛡️ Vibranium Qalqon sotib olindi!');
+    }
+    function buyReward(id) {
+      const r = state.shop.find(x => x.id === id);
+      if (!r) return;
+      if (state.user.coins < r.cost) { showToast('Tangalar yetarli emas'); return; }
+      state.user.coins -= r.cost;
+      state.purchases.unshift({ id: uid('p'), name: `${r.emoji} ${r.name}`, cost: r.cost, date: new Date().toLocaleString() });
+      playSfx('purchase'); saveState(); renderHeader(); renderShop();
+      showToast(`🎁 Sotib olindi: ${r.name}`);
+    }
+    function openRewardModal() { openModal('rewardModal'); }
+    function saveRewardForm(e) {
+      e.preventDefault();
+      state.shop.push({
+        id: uid('r'), emoji: document.getElementById('rewardEmoji').value.trim() || '🎁',
+        name: document.getElementById('rewardName').value.trim(),
+        cost: Math.max(10, +document.getElementById('rewardCost').value || 100),
+        desc: document.getElementById('rewardDesc').value.trim()
+      });
+      e.target.reset(); saveState(); closeModal('rewardModal'); renderShop();
+    }
+    function deleteReward(id) { state.shop = state.shop.filter(x => x.id !== id); saveState(); renderShop(); }
+
+    function getYesterdayMissed() {
+      const d = new Date(); d.setDate(d.getDate() - 1);
+      const k = toDateKey(d), dow = d.getDay();
+      return { key: k, missed: state.habits.filter(h => h.daysOfWeek.includes(dow) && !(h.logs && h.logs[k])) };
+    }
+    function checkYesterdayPenalty(applyNow = false) {
+      const { key, missed } = getYesterdayMissed();
+      if (!missed.length) {
+        if (applyNow) showToast('✨ Kechagi barcha odatlar bajarilgan — jarima yo‘q!');
+        renderPenaltyBox(); return;
+      }
+      if (state.user.lastPenaltyCheckDate === key) {
+        if (applyNow) showToast('Kechagi kun uchun hisob-kitob allaqachon bajarilgan');
+        renderPenaltyBox(); return;
+      }
+      if (!applyNow) { renderPenaltyBox(); return; }
+      state.user.lastPenaltyCheckDate = key;
+      if (state.user.shields > 0) {
+        state.user.shields--;
+        showToast(`🛡️ Vibranium Qalqon ishga tushdi! ${missed.length} ta jarima bloklandi.`);
+      } else {
+        const coinPen = missed.length * 15, xpPen = missed.length * 10;
+        state.user.coins = Math.max(0, state.user.coins - coinPen);
+        state.user.xp = Math.max(0, state.user.xp - xpPen);
+        state.user.lunarStreak = 0;
+        showToast(`⚖️ Jarima qo‘llandi: -${coinPen} 🪙, -${xpPen} XP`);
+      }
+      saveState(); renderHeader(); renderPenaltyBox();
+    }
+    function renderPenaltyBox() {
+      const { key, missed } = getYesterdayMissed();
+      const box = document.getElementById('penaltySummaryBox');
+      if (!missed.length) {
+        box.innerHTML = `<div class="accent-text font-bold">✅ Kecha (${key}) barcha rejalangan odatlar bajarilgan!</div>`;
+      } else if (state.user.lastPenaltyCheckDate === key) {
+        box.innerHTML = `<div style="color: var(--text-secondary)">Kecha (${key}) uchun hisob-kitob yakunlangan.</div>`;
+      } else {
+        box.innerHTML = `<div class="text-rose-400 font-bold">Kecha (${key}) bajarilmagan: ${missed.length} ta odat</div>
+          <div style="color: var(--text-secondary)">${missed.map(m => `${m.emoji} ${escapeHtml(m.name)}`).join(', ')}</div>
+          <div class="font-mono text-[11px]" style="color: var(--text-muted)">Kutilayotgan jarima: -${missed.length * 15} 🪙 (yoki 1 🛡️ Vibranium Qalqon)</div>`;
+      }
+    }
+    function renderShop() {
+      document.getElementById('shopGrid').innerHTML = state.shop.map(r => `
+        <div class="p-4 rounded-2xl border flex flex-col justify-between gap-3" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div class="flex items-start justify-between gap-2">
+            <div class="text-2xl">${escapeHtml(r.emoji)}</div>
+            <button onclick="deleteReward('${r.id}')" class="w-6 h-6 rounded-md btn-glass text-[10px]">✕</button>
+          </div>
+          <div>
+            <div class="font-bold text-sm">${escapeHtml(r.name)}</div>
+            <div class="text-xs mt-0.5" style="color: var(--text-muted)">${escapeHtml(r.desc || '')}</div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--border-idle);">
+            <span class="font-mono font-bold accent-text">${r.cost} 🪙</span>
+            <button onclick="buyReward('${r.id}')" class="btn-accent px-3 py-1.5 text-xs">Sotib olish</button>
+          </div>
+        </div>`).join('');
+
+      document.getElementById('purchasesList').innerHTML = state.purchases.length ? state.purchases.slice(0, 12).map(p => `
+        <div class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+          <div><div class="font-semibold">${escapeHtml(p.name)}</div><div class="text-[10px] font-mono" style="color: var(--text-muted)">${escapeHtml(p.date)}</div></div>
+          <span class="font-mono font-bold text-rose-400">-${p.cost} 🪙</span>
+        </div>`).join('') : `<div class="text-xs text-center py-4" style="color: var(--text-muted)">Hali xaridlar yo‘q</div>`;
+      renderPenaltyBox();
+    }
+
+    // ==================== SETTINGS, BACKUP & FIREBASE ====================
+    function renderRgbPresets() {
+      document.getElementById('rgbPresetsRow').innerHTML = RGB_PRESETS.map(p => `
+        <button onclick="applyPresetRgb(${p.r},${p.g},${p.b})" class="btn-glass px-2.5 py-1.5 text-xs flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full" style="background: rgb(${p.r},${p.g},${p.b})"></span><span>${p.name}</span>
+        </button>`).join('');
+    }
+    function applyPresetRgb(r, g, b) {
+      state.theme.rgb = { r, g, b };
+      applyRgbTheme(r, g, b, state.theme.mode); saveState();
+    }
+    function toggleSoundMaster(on) { state.theme.soundEnabled = on; saveState(); }
+    function exportDataJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lifeos_mark_m1_${toDateKey(new Date())}.json`;
+      a.click();
+      showToast('⬇️ JSON zaxira yuklab olindi');
+    }
+    function importDataJson(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || !parsed.habits) throw new Error('Invalid');
+          state = { ...createSeedState(), ...parsed };
+          saveState(); renderAll(); showToast('⬆️ Ma’lumotlar muvaffaqiyatli yuklandi!');
+        } catch { showToast('❌ Noto‘g‘ri JSON fayl'); }
+      };
+      reader.readAsText(file);
+    }
+    function openConfirmReset() { openModal('confirmResetModal'); }
+    function confirmResetAll() {
+      state = createSeedState();
+      saveState(); closeModal('confirmResetModal'); renderAll();
+      showToast('♻️ Barcha ma’lumotlar standartga qaytarildi');
+    }
+
+    async function connectFirebase(isSignUp) {
+      const status = document.getElementById('fbStatusText');
+      try {
+        const cfg = JSON.parse(document.getElementById('fbConfigInput').value.trim());
+        const email = document.getElementById('fbEmailInput').value.trim();
+        const pass = document.getElementById('fbPassInput').value.trim();
+        if (!email || pass.length < 6) { status.textContent = 'Email va kamida 6 belgili parol kiriting'; return; }
+        status.textContent = 'Ulanmoqda...';
+        localStorage.setItem(FB_CFG_KEY, JSON.stringify(cfg));
+
+        const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+        const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+        const fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+
+        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(cfg);
+        const auth = authMod.getAuth(app);
+        const db = fsMod.getFirestore(app);
+        const cred = isSignUp
+          ? await authMod.createUserWithEmailAndPassword(auth, email, pass)
+          : await authMod.signInWithEmailAndPassword(auth, email, pass);
+        const docRef = fsMod.doc(db, 'lifeos_users', cred.user.uid);
+        fbSaveFn = async (st) => { try { await fsMod.setDoc(docRef, { payload: JSON.stringify(st), updatedAt: Date.now() }); } catch (e) {} };
+        if (fbUnsub) fbUnsub();
+        fbUnsub = fsMod.onSnapshot(docRef, snap => {
+          if (snap.exists() && snap.data().payload) {
+            try { state = { ...createSeedState(), ...JSON.parse(snap.data().payload) }; renderAll(); } catch (e) {}
+          } else { fbSaveFn(state); }
+        });
+        document.getElementById('hdrSyncLabel').textContent = 'Sinxron';
+        status.textContent = `✅ Ulandi: ${cred.user.email}`;
+        showToast('☁️ Firebase jonli sinxronizatsiya ulandi!');
+      } catch (err) {
+        status.textContent = `❌ Xato: ${err.message || 'Config/tarmoq tekshiring'}`;
+      }
+    }
+
+    // ==================== INITIALIZATION ====================
+    function renderAll() {
+      applyRgbTheme(state.theme.rgb.r, state.theme.rgb.g, state.theme.rgb.b, state.theme.mode);
+      document.getElementById('soundMasterToggle').checked = !!state.theme.soundEnabled;
+      document.getElementById('studySubjectInput').value = state.studyTimer.subject || '';
+      renderHeader();
+      renderHabitGrid();
+      renderStudyStats();
+      updateStudyClockUI();
+      renderReflectionState();
+      renderTasks();
+      renderBosses();
+      renderVault();
+      renderNotes();
+      renderShop();
+      syncEarlyBirdTicker();
+    }
+
+    function initApp() {
+      loadState();
+      renderRgbPresets();
+      try { const savedCfg = localStorage.getItem(FB_CFG_KEY); if (savedCfg) document.getElementById('fbConfigInput').value = savedCfg; } catch (e) {}
+      renderAll();
+
+      clearInterval(studyTickInterval);
+      studyTickInterval = setInterval(() => {
+        if (state.studyTimer.isRunning) updateStudyClockUI();
+      }, 1000);
+
+      clearInterval(ebTickInterval);
+      ebTickInterval = setInterval(syncEarlyBirdTicker, 1000);
+
+      // Modal backdrop click & Escape close
+      document.querySelectorAll('.modal-overlay').forEach(ov => {
+        ov.addEventListener('click', e => { if (e.target === ov) ov.classList.add('hidden'); });
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') document.querySelectorAll('.modal-overlay').forEach(ov => ov.classList.add('hidden'));
+      });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initApp);
+    else initApp();
+  </script>
+</body>
+</html>
