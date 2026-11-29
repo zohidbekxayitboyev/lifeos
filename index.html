@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#04070a" id="pwaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LifeOS M1" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2304070a'/%3E%3Ccircle cx='64' cy='64' r='44' fill='none' stroke='%2310b981' stroke-width='6' stroke-dasharray='14 8'/%3E%3Ccircle cx='64' cy='64' r='28' fill='none' stroke='%2334d399' stroke-width='5'/%3E%3Cpolygon points='64,42 84,78 44,78' fill='rgba(16,185,129,0.28)' stroke='%2334d399' stroke-width='5'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%2304070a'/%3E%3Ccircle cx='64' cy='64' r='44' fill='none' stroke='%2310b981' stroke-width='6' stroke-dasharray='14 8'/%3E%3Ccircle cx='64' cy='64' r='28' fill='none' stroke='%2334d399' stroke-width='5'/%3E%3Cpolygon points='64,42 84,78 44,78' fill='rgba(16,185,129,0.28)' stroke='%2334d399' stroke-width='5'/%3E%3C/svg%3E" />
+  <link id="pwaManifestLink" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22LifeOS%20Mark%20M1%22%2C%22short_name%22%3A%22LifeOS%20M1%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%2304070a%22%2C%22theme_color%22%3A%22%2304070a%22%2C%22orientation%22%3A%22portrait-primary%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%2520viewBox%3D%270%25200%2520512%2520512%27%253E%253Crect%2520width%3D%27512%27%2520height%3D%27512%27%2520rx%3D%27112%27%2520fill%3D%27%252304070a%27%2F%253E%253Ccircle%2520cx%3D%27256%27%2520cy%3D%27256%27%2520r%3D%27176%27%2520fill%3D%27none%27%2520stroke%3D%27%252310b981%27%2520stroke-width%3D%2724%27%2520stroke-dasharray%3D%2756%252032%27%2F%253E%253Ccircle%2520cx%3D%27256%27%2520cy%3D%27256%27%2520r%3D%27112%27%2520fill%3D%27none%27%2520stroke%3D%27%252334d399%27%2520stroke-width%3D%2720%27%2F%253E%253Cpolygon%2520points%3D%27256%2C168%2520336%2C312%2520176%2C312%27%2520fill%3D%27rgba(16%2C185%2C129%2C0.28)%27%2520stroke%3D%27%252334d399%27%2520stroke-width%3D%2720%27%2F%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%2C%22purpose%22%3A%22any%20maskable%22%7D%5D%7D" />
   <title>LifeOS Mark M1 — Stark &amp; M-Drive HUD</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1152,6 +1160,7 @@
         <button onclick="connectFirebase(false)" class="btn-accent py-2 text-xs">Kirish &amp; Ulash</button>
         <button onclick="connectFirebase(true)" class="btn-glass py-2 text-xs font-semibold">Ro‘yxatdan o‘tish</button>
       </div>
+      <button id="fbLogoutBtn" onclick="disconnectFirebase()" class="hidden btn-sos w-full py-2 text-xs font-semibold">🔌 Bulutdan uzish (Lokalga qaytish)</button>
     </div>
   </div>
 
@@ -1232,6 +1241,9 @@
     let fbUnsub = null;
     let fbPushTimer = null;
     let fbSaveFn = null;
+    let fbAuthRef = null;
+    let fbSignOutFn = null;
+    let fbApplyingRemote = false;
 
     // ==================== HELPERS ====================
     function toDateKey(d) {
@@ -1340,7 +1352,7 @@
 
     function saveState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      if (fbSaveFn) {
+      if (fbSaveFn && !fbApplyingRemote) {
         clearTimeout(fbPushTimer);
         fbPushTimer = setTimeout(() => fbSaveFn(state), 700);
       }
@@ -1430,9 +1442,10 @@
       root.style.setProperty('--accent-tri-rgb', `${tri.r}, ${tri.g}, ${tri.b}`);
       root.style.setProperty('--accent-quad-rgb', `${quad.r}, ${quad.g}, ${quad.b}`);
       root.style.setProperty('--accent-text-on', lum > 0.58 ? '#071014' : '#ffffff');
-      root.style.setProperty('--bg-tint', mode === 'light-glass' ? `hsl(${Math.round(h)}, 28%, 94%)` : `hsl(${Math.round(h)}, 38%, 4%)`);
-
-      // Sync Settings Controls
+      const bgTintVal = mode === 'light-glass' ? `hsl(${Math.round(h)}, 28%, 94%)` : `hsl(${Math.round(h)}, 38%, 4%)`;
+      root.style.setProperty('--bg-tint', bgTintVal);
+      const themeMeta = document.getElementById('pwaThemeColor');
+      if (themeMeta) themeMeta.setAttribute('content', mode === 'light-glass' ? '#eff5f3' : '#04070a');
       const hex = rgbToHex(r, g, b);
       const el = id => document.getElementById(id);
       if (el('rgbColorPicker')) el('rgbColorPicker').value = hex;
@@ -2633,57 +2646,68 @@
       if (!missed.length) {
         box.innerHTML = `<div class="accent-text font-bold">✅ Kecha (${key}) barcha rejalangan odatlar bajarilgan!</div>`;
       } else if (state.user.lastPenaltyCheckDate === key) {
-        box.innerHTML = `<div style="color: var(--text-secondary)">Kecha (${key}) uchun hisob-kitob yakunlangan.</div>`;
+        box.innerHTML = `<div style="color: var(--text-secondary)">Kecha (${key}) uchun ${missed.length} ta o‘tkazib yuborilgan odat hisob-kitob qilingan.</div>`;
       } else {
-        box.innerHTML = `<div class="text-rose-400 font-bold">Kecha (${key}) bajarilmagan: ${missed.length} ta odat</div>
-          <div style="color: var(--text-secondary)">${missed.map(m => `${m.emoji} ${escapeHtml(m.name)}`).join(', ')}</div>
-          <div class="font-mono text-[11px]" style="color: var(--text-muted)">Kutilayotgan jarima: -${missed.length * 15} 🪙 (yoki 1 🛡️ Vibranium Qalqon)</div>`;
+        box.innerHTML = `
+          <div class="text-rose-400 font-bold">⚠️ Kecha (${key}) ${missed.length} ta odat bajarilmagan:</div>
+          <div style="color: var(--text-secondary)">${missed.map(h => `${escapeHtml(h.emoji)} ${escapeHtml(h.name)}`).join(', ')}</div>
+          <div class="font-mono text-[11px]" style="color: var(--text-muted)">${state.user.shields > 0 ? '🛡️ Sizda Vibranium Qalqon bor — jarima bloklanadi.' : `Jarima: -${missed.length * 15} 🪙, -${missed.length * 10} XP`}</div>`;
       }
     }
+
     function renderShop() {
       document.getElementById('shopGrid').innerHTML = state.shop.map(r => `
         <div class="p-4 rounded-2xl border flex flex-col justify-between gap-3" style="background: var(--surface-subtle); border-color: var(--border-idle);">
           <div class="flex items-start justify-between gap-2">
-            <div class="text-2xl">${escapeHtml(r.emoji)}</div>
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl accent-bg-soft flex items-center justify-center text-xl">${escapeHtml(r.emoji)}</div>
+              <div>
+                <div class="font-bold text-sm">${escapeHtml(r.name)}</div>
+                <div class="text-xs" style="color: var(--text-muted)">${escapeHtml(r.desc || '')}</div>
+              </div>
+            </div>
             <button onclick="deleteReward('${r.id}')" class="w-6 h-6 rounded-md btn-glass text-[10px]">✕</button>
           </div>
-          <div>
-            <div class="font-bold text-sm">${escapeHtml(r.name)}</div>
-            <div class="text-xs mt-0.5" style="color: var(--text-muted)">${escapeHtml(r.desc || '')}</div>
-          </div>
           <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--border-idle);">
-            <span class="font-mono font-bold accent-text">${r.cost} 🪙</span>
-            <button onclick="buyReward('${r.id}')" class="btn-accent px-3 py-1.5 text-xs">Sotib olish</button>
+            <span class="font-mono text-sm font-extrabold accent-text">${r.cost} 🪙</span>
+            <button onclick="buyReward('${r.id}')" class="btn-accent px-3.5 py-1.5 text-xs">Sotib olish</button>
           </div>
         </div>`).join('');
 
-      document.getElementById('purchasesList').innerHTML = state.purchases.length ? state.purchases.slice(0, 12).map(p => `
-        <div class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
-          <div><div class="font-semibold">${escapeHtml(p.name)}</div><div class="text-[10px] font-mono" style="color: var(--text-muted)">${escapeHtml(p.date)}</div></div>
-          <span class="font-mono font-bold text-rose-400">-${p.cost} 🪙</span>
-        </div>`).join('') : `<div class="text-xs text-center py-4" style="color: var(--text-muted)">Hali xaridlar yo‘q</div>`;
+      document.getElementById('purchasesList').innerHTML = state.purchases.length
+        ? state.purchases.slice(0, 12).map(p => `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl border text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <span class="font-semibold truncate">${escapeHtml(p.name)}</span>
+              <span class="font-mono text-[11px] shrink-0" style="color: var(--text-muted)">-${p.cost} 🪙 • ${escapeHtml(p.date)}</span>
+            </div>`).join('')
+        : `<div class="text-xs text-center py-4" style="color: var(--text-muted)">Hali xaridlar yo‘q</div>`;
+
       renderPenaltyBox();
     }
 
-    // ==================== SETTINGS, BACKUP & FIREBASE ====================
+    // ==================== PAGE 4: SETTINGS HELPERS ====================
     function renderRgbPresets() {
-      document.getElementById('rgbPresetsRow').innerHTML = RGB_PRESETS.map(p => `
-        <button onclick="applyPresetRgb(${p.r},${p.g},${p.b})" class="btn-glass px-2.5 py-1.5 text-xs flex items-center gap-1.5">
-          <span class="w-3 h-3 rounded-full" style="background: rgb(${p.r},${p.g},${p.b})"></span><span>${p.name}</span>
+      const row = document.getElementById('rgbPresetsRow');
+      if (!row) return;
+      row.innerHTML = RGB_PRESETS.map(p => `
+        <button type="button" onclick="state.theme.rgb={r:${p.r},g:${p.g},b:${p.b}};applyRgbTheme(${p.r},${p.g},${p.b},state.theme.mode);saveState();" class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 btn-glass">
+          <span class="w-3 h-3 rounded-full" style="background: rgb(${p.r},${p.g},${p.b});"></span><span>${p.name}</span>
         </button>`).join('');
     }
-    function applyPresetRgb(r, g, b) {
-      state.theme.rgb = { r, g, b };
-      applyRgbTheme(r, g, b, state.theme.mode); saveState();
+    function toggleSoundMaster(enabled) {
+      state.theme.soundEnabled = !!enabled;
+      saveState();
+      if (enabled) playSfx('coin');
     }
-    function toggleSoundMaster(on) { state.theme.soundEnabled = on; saveState(); }
     function exportDataJson() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `lifeos_mark_m1_${toDateKey(new Date())}.json`;
+      a.href = url;
+      a.download = `lifeos-m1-backup-${toDateKey(new Date())}.json`;
       a.click();
-      showToast('⬇️ JSON zaxira yuklab olindi');
+      URL.revokeObjectURL(url);
+      showToast('⬇️ Zaxira nusxa yuklab olindi');
     }
     function importDataJson(e) {
       const file = e.target.files?.[0];
@@ -2692,18 +2716,102 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          if (!parsed || !parsed.habits) throw new Error('Invalid');
           state = { ...createSeedState(), ...parsed };
-          saveState(); renderAll(); showToast('⬆️ Ma’lumotlar muvaffaqiyatli yuklandi!');
-        } catch { showToast('❌ Noto‘g‘ri JSON fayl'); }
+          saveState();
+          renderAll();
+          showToast('⬆️ Ma’lumotlar muvaffaqiyatli tiklandi!');
+        } catch (err) {
+          showToast('❌ JSON fayl noto‘g‘ri formatda');
+        }
       };
       reader.readAsText(file);
+      e.target.value = '';
     }
     function openConfirmReset() { openModal('confirmResetModal'); }
     function confirmResetAll() {
       state = createSeedState();
-      saveState(); closeModal('confirmResetModal'); renderAll();
-      showToast('♻️ Barcha ma’lumotlar standartga qaytarildi');
+      saveState();
+      closeModal('confirmResetModal');
+      renderAll();
+      showToast('♻️ Barcha ma’lumotlar standart holatga qaytarildi');
+    }
+
+    function attachFirebaseUser(fsMod, db, user) {
+      const status = document.getElementById('fbStatusText');
+      const logoutBtn = document.getElementById('fbLogoutBtn');
+      const docRef = fsMod.doc(db, 'lifeos_users', user.uid);
+
+      fbSaveFn = async (st) => {
+        try {
+          await fsMod.setDoc(docRef, { payload: JSON.stringify(st), updatedAt: Date.now() });
+        } catch (e) {}
+      };
+
+      if (fbUnsub) fbUnsub();
+      fbUnsub = fsMod.onSnapshot(
+        docRef,
+        (snap) => {
+          if (snap.exists() && snap.data().payload) {
+            try {
+              fbApplyingRemote = true;
+              const remote = JSON.parse(snap.data().payload);
+              state = { ...createSeedState(), ...remote };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              renderAll();
+            } catch (e) {
+            } finally {
+              fbApplyingRemote = false;
+            }
+          } else {
+            fbSaveFn(state);
+          }
+        },
+        (err) => {
+          if (status) status.textContent = `❌ Sinxron xatosi: ${err.message}`;
+        }
+      );
+
+      const syncLbl = document.getElementById('hdrSyncLabel');
+      if (syncLbl) syncLbl.textContent = 'Sinxron';
+      if (status) status.textContent = `✅ Ulandi: ${user.email}`;
+      if (logoutBtn) logoutBtn.classList.remove('hidden');
+    }
+
+    async function autoReconnectFirebase() {
+      try {
+        const rawCfg = localStorage.getItem(FB_CFG_KEY);
+        if (!rawCfg) return;
+        const cfg = JSON.parse(rawCfg);
+        if (!cfg || !cfg.apiKey || !cfg.projectId) return;
+
+        const appMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+        const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+        const fsMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+
+        const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(cfg);
+        const auth = authMod.getAuth(app);
+        const db = fsMod.getFirestore(app);
+        fbAuthRef = auth;
+        fbSignOutFn = () => authMod.signOut(auth);
+
+        authMod.onAuthStateChanged(auth, (user) => {
+          if (user) {
+            attachFirebaseUser(fsMod, db, user);
+          }
+        });
+      } catch (e) {}
+    }
+
+    async function disconnectFirebase() {
+      try {
+        if (fbUnsub) { fbUnsub(); fbUnsub = null; }
+        fbSaveFn = null;
+        if (fbSignOutFn) await fbSignOutFn();
+        document.getElementById('hdrSyncLabel').textContent = 'Lokal';
+        document.getElementById('fbStatusText').textContent = 'Holat: Lokal rejim (localStorage)';
+        document.getElementById('fbLogoutBtn')?.classList.add('hidden');
+        showToast('Lokal rejimga qaytildi');
+      } catch (e) {}
     }
 
     async function connectFirebase(isSignUp) {
@@ -2723,19 +2831,14 @@
         const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(cfg);
         const auth = authMod.getAuth(app);
         const db = fsMod.getFirestore(app);
+        fbAuthRef = auth;
+        fbSignOutFn = () => authMod.signOut(auth);
+
         const cred = isSignUp
           ? await authMod.createUserWithEmailAndPassword(auth, email, pass)
           : await authMod.signInWithEmailAndPassword(auth, email, pass);
-        const docRef = fsMod.doc(db, 'lifeos_users', cred.user.uid);
-        fbSaveFn = async (st) => { try { await fsMod.setDoc(docRef, { payload: JSON.stringify(st), updatedAt: Date.now() }); } catch (e) {} };
-        if (fbUnsub) fbUnsub();
-        fbUnsub = fsMod.onSnapshot(docRef, snap => {
-          if (snap.exists() && snap.data().payload) {
-            try { state = { ...createSeedState(), ...JSON.parse(snap.data().payload) }; renderAll(); } catch (e) {}
-          } else { fbSaveFn(state); }
-        });
-        document.getElementById('hdrSyncLabel').textContent = 'Sinxron';
-        status.textContent = `✅ Ulandi: ${cred.user.email}`;
+
+        attachFirebaseUser(fsMod, db, cred.user);
         showToast('☁️ Firebase jonli sinxronizatsiya ulandi!');
       } catch (err) {
         status.textContent = `❌ Xato: ${err.message || 'Config/tarmoq tekshiring'}`;
@@ -2765,6 +2868,7 @@
       renderRgbPresets();
       try { const savedCfg = localStorage.getItem(FB_CFG_KEY); if (savedCfg) document.getElementById('fbConfigInput').value = savedCfg; } catch (e) {}
       renderAll();
+      autoReconnectFirebase();
 
       clearInterval(studyTickInterval);
       studyTickInterval = setInterval(() => {
