@@ -423,7 +423,7 @@
           <span id="hdrTimerText">00:00</span>
         </button>
         <button onclick="switchPage('shop')" id="hdrCoinsChip" class="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-xl border text-[11px] sm:text-xs font-mono font-bold tabular-nums" style="background: var(--surface-subtle); border-color: var(--border-idle);" title="Tangalar balansi">
-          <span>🪙</span><span id="hdrCoins">240</span>
+          <span>🪙</span><span id="hdrCoins">0</span>
         </button>
         <button onclick="switchPage('shop')" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-mono font-bold tabular-nums" style="background: var(--surface-subtle); border-color: var(--border-idle);" title="Vibranium Qalqonlar">
           <span>🛡️</span><span id="hdrShields">1</span>
@@ -716,7 +716,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>💰</span><span id="vaultGoalTitle">Retake &amp; Moliyaviy Maqsad</span></h2>
-            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Jamg‘arma progressi va kirimlar tarixi</p>
+            <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Jamg‘arma progressi va kirim-chiqimlar tarixi</p>
           </div>
           <button onclick="openVaultConfigModal()" class="btn-glass px-3 py-1.5 text-xs font-semibold">⚙️ Maqsadni tahrirlash</button>
         </div>
@@ -725,7 +725,7 @@
             <div class="flex flex-wrap items-end justify-between gap-2">
               <div>
                 <div class="text-xs" style="color: var(--text-muted)">Joriy jamg‘arma</div>
-                <div id="vaultCurrentText" class="font-mono text-xl sm:text-3xl font-bold tabular-nums accent-text">950,000 UZS</div>
+                <div id="vaultCurrentText" class="font-mono text-xl sm:text-3xl font-bold tabular-nums accent-text">0 UZS</div>
               </div>
               <div class="text-right">
                 <div class="text-xs" style="color: var(--text-muted)">Maqsad</div>
@@ -733,16 +733,21 @@
               </div>
             </div>
             <div class="w-full h-3 rounded-full overflow-hidden" style="background: var(--surface-subtle);">
-              <div id="vaultProgressBar" class="h-full accent-bar rounded-full transition-all duration-500" style="width: 27%"></div>
+              <div id="vaultProgressBar" class="h-full accent-bar rounded-full transition-all duration-500" style="width: 0%"></div>
             </div>
-            <form onsubmit="addVaultDeposit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-1">
-              <input id="vaultAddAmount" type="number" min="1" required placeholder="Summa" class="hud-input sm:col-span-4 px-3 py-2 text-xs font-mono" />
-              <input id="vaultAddNote" type="text" placeholder="Manba (masalan: Repetitorlik)" class="hud-input sm:col-span-5 px-3 py-2 text-xs" />
-              <button type="submit" class="btn-accent sm:col-span-3 py-2 px-3 text-xs">+ Kirim</button>
+            <form onsubmit="addVaultTransaction(event, 'in')" class="space-y-2 pt-1">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="vaultAddAmount" type="number" min="1" required placeholder="Summa" class="hud-input sm:col-span-5 px-3 py-2 text-xs font-mono" />
+                <input id="vaultAddNote" type="text" placeholder="Manba yoki sabab (masalan: Repetitorlik / Xarajat)" class="hud-input sm:col-span-7 px-3 py-2 text-xs" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="submit" class="btn-accent py-2 px-3 text-xs font-bold">+ Kirim</button>
+                <button type="button" onclick="addVaultTransaction(event, 'out')" class="btn-sos py-2 px-3 text-xs font-bold">− Chiqim</button>
+              </div>
             </form>
           </div>
           <div class="lg:col-span-5 space-y-2">
-            <div class="text-xs font-semibold" style="color: var(--text-muted)">Kirimlar tarixi</div>
+            <div class="text-xs font-semibold" style="color: var(--text-muted)">Kirim va chiqimlar tarixi</div>
             <div id="vaultLogsList" class="space-y-1.5 max-h-[175px] overflow-y-auto pr-1"></div>
           </div>
         </div>
@@ -1301,8 +1306,9 @@
       }
       return {
         version: 4,
+        freshStartZeroed: true,
         theme: { mode: 'neon-glass', rgb: { r: 16, g: 185, b: 129 }, soundEnabled: true },
-        user: { coins: 240, xp: 420, shields: 1, lunarStreak: 5, earlyBirdDate: null, lastPenaltyCheckDate: null },
+        user: { coins: 0, xp: 420, shields: 1, lunarStreak: 5, earlyBirdDate: null, lastPenaltyCheckDate: null },
         earlyBirdFlow: { stage: 'idle', testMode: false, waitEndsAt: null, checkinEndsAt: null },
         habits: [
           { id: 'h1', emoji: '💪', name: 'Otjimaniya', coins: 15, xp: 20, daysOfWeek: [1,2,3,4,5,6,0], progressive: { enabled: true, base: 15, step: 1, unit: 'ta otjimaniya' }, logs: logs1 },
@@ -1328,22 +1334,37 @@
           goalName: 'Retake & Moliyaviy Maqsad',
           currency: 'UZS',
           target: 3500000,
-          current: 950000,
-          logs: [{ id: 'v1', amount: 950000, note: 'Boshlang‘ich jamg‘arma', date: daysOffsetKey(-3) }]
+          current: 0,
+          logs: []
         },
         notes: [
-          { id: 'n1', type: 'text', title: 'Loyiha g‘oyalari', content: '1. Portfolio saytni yangilash\n2. Telegram bot g‘oyasini yozib qo‘yish', pinned: true, updatedAt: new Date().toISOString() },
-          { id: 'n2', type: 'checklist', title: 'Haftalik xaridlar & mayda ishlar', items: [{ id: 'i1', text: 'Daftar va ruchka olish', checked: true }, { id: 'i2', text: 'Noutbukni tozalash', checked: false }], pinned: false, updatedAt: new Date().toISOString() }
+          { id: 'n1', type: 'text', title: 'Tezkor g‘oyalar', content: 'Bu yerda istalgan fikr va eslatmalarni erkin yozishingiz mumkin.', pinned: true, updatedAt: new Date().toISOString() },
+          { id: 'n2', type: 'checklist', title: 'Haftalik xaridlar', items: [{ id: 'i1', text: 'Daftar va ruchka', checked: false }, { id: 'i2', text: 'Vitaminlar', checked: true }], pinned: false, updatedAt: new Date().toISOString() }
         ],
         shop: [
-          { id: 'r1', emoji: '📺', name: '1 soat YouTube / Reels', cost: 80, desc: 'Vijdon azobisiz dam olish' },
-          { id: 'r2', emoji: '🎬', name: '1 ta kino ko‘rish', cost: 150, desc: 'Kechki dam olish seansi' },
-          { id: 'r3', emoji: '🎮', name: '1 soat o‘yin', cost: 100, desc: 'Fokusli kundan keyingi mukofot' }
+          { id: 'r1', emoji: '🎮', name: '1 soat o‘yin / YouTube', cost: 60, desc: 'Vijdon azobisiz erkin dam olish' },
+          { id: 'r2', emoji: '☕', name: 'Sevimli kofe yoki desert', cost: 90, desc: 'O‘zingizni kichik sovg‘a bilan siylang' },
+          { id: 'r3', emoji: '🎬', name: 'Kino kechasi', cost: 140, desc: 'To‘liq film tomosha qilish' }
         ],
         purchases: [],
         reflections: [],
-        tomorrowQuest: 'DSA 3-ma’ruza, 12-slayddan 15 daqiqa boshlash'
+        tomorrowQuest: ''
       };
+    }
+
+    function applyFreshZeroReset(targetState) {
+      if (!targetState.freshStartZeroed) {
+        targetState.user.coins = 0;
+        targetState.purchases = [];
+        targetState.retakeVault = {
+          ...(targetState.retakeVault || { goalName: 'Retake & Moliyaviy Maqsad', currency: 'UZS', target: 3500000 }),
+          current: 0,
+          logs: []
+        };
+        targetState.freshStartZeroed = true;
+        return true;
+      }
+      return false;
     }
 
     function loadState() {
@@ -1352,7 +1373,17 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const seed = createSeedState();
-          state = { ...seed, ...parsed, theme: { ...seed.theme, ...(parsed.theme || {}) }, user: { ...seed.user, ...(parsed.user || {}) }, earlyBirdFlow: { ...seed.earlyBirdFlow, ...(parsed.earlyBirdFlow || {}) } };
+          state = {
+            ...seed,
+            ...parsed,
+            freshStartZeroed: !!parsed.freshStartZeroed,
+            theme: { ...seed.theme, ...(parsed.theme || {}) },
+            user: { ...seed.user, ...(parsed.user || {}) },
+            earlyBirdFlow: { ...seed.earlyBirdFlow, ...(parsed.earlyBirdFlow || {}) }
+          };
+          if (applyFreshZeroReset(state)) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          }
           return;
         }
       } catch (e) {}
@@ -1360,10 +1391,14 @@
     }
 
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
       if (fbSaveFn && !fbApplyingRemote) {
         clearTimeout(fbPushTimer);
-        fbPushTimer = setTimeout(() => fbSaveFn(state), 700);
+        fbPushTimer = setTimeout(() => {
+          if (fbSaveFn) fbSaveFn(state);
+        }, 400);
       }
     }
 
@@ -2502,16 +2537,48 @@
       state.retakeVault.currency = document.getElementById('vaultCfgCurrency').value;
       saveState(); closeModal('vaultConfigModal'); renderVault();
     }
-    function addVaultDeposit(e) {
-      e.preventDefault();
+    function addVaultTransaction(e, type = 'in') {
+      if (e && e.preventDefault) e.preventDefault();
       const amount = +document.getElementById('vaultAddAmount').value;
-      const note = document.getElementById('vaultAddNote').value.trim() || 'Kirim';
-      if (!amount || amount <= 0) return;
-      state.retakeVault.current += amount;
-      state.retakeVault.logs.unshift({ id: uid('v'), amount, note, date: toDateKey(new Date()) });
+      const rawNote = document.getElementById('vaultAddNote').value.trim();
+      if (!amount || amount <= 0) {
+        showToast('To‘g‘ri summa kiriting');
+        return;
+      }
+      if (type === 'out') {
+        if (amount > state.retakeVault.current) {
+          showToast(`Jamg‘armada yetarli mablag‘ yo‘q (Mavjud: ${state.retakeVault.current.toLocaleString()} ${state.retakeVault.currency})`);
+          return;
+        }
+        state.retakeVault.current = Math.max(0, state.retakeVault.current - amount);
+        state.retakeVault.logs.unshift({ id: uid('v'), type: 'out', amount, note: rawNote || 'Chiqim', date: toDateKey(new Date()) });
+        showToast(`💸 Jamg‘armadan -${amount.toLocaleString()} ${state.retakeVault.currency} chiqarildi`);
+      } else {
+        state.retakeVault.current += amount;
+        state.retakeVault.logs.unshift({ id: uid('v'), type: 'in', amount, note: rawNote || 'Kirim', date: toDateKey(new Date()) });
+        showToast(`💰 Jamg‘armaga +${amount.toLocaleString()} ${state.retakeVault.currency} qo‘shildi`);
+      }
       document.getElementById('vaultAddAmount').value = '';
       document.getElementById('vaultAddNote').value = '';
-      saveState(); renderVault(); showToast(`💰 Vaultga +${amount.toLocaleString()} ${state.retakeVault.currency} qo‘shildi`);
+      saveState();
+      renderVault();
+    }
+    function renderVault() {
+      const v = state.retakeVault;
+      const pct = Math.min(100, Math.round((v.current / Math.max(1, v.target)) * 100));
+      document.getElementById('vaultGoalTitle').textContent = v.goalName;
+      document.getElementById('vaultCurrentText').textContent = `${v.current.toLocaleString()} ${v.currency}`;
+      document.getElementById('vaultTargetText').textContent = `${v.target.toLocaleString()} ${v.currency} (${pct}%)`;
+      document.getElementById('vaultProgressBar').style.width = `${pct}%`;
+      document.getElementById('vaultLogsList').innerHTML = v.logs.length
+        ? v.logs.slice(0, 12).map(l => {
+            const isOut = l.type === 'out';
+            return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs" style="background: var(--surface-subtle); border-color: var(--border-idle);">
+              <span class="truncate">${isOut ? '💸' : '💰'} ${escapeHtml(l.note)} <span class="font-mono text-[10px] opacity-60">(${l.date})</span></span>
+              <span class="font-mono font-bold shrink-0 ${isOut ? 'text-rose-400' : 'accent-text'}">${isOut ? '-' : '+'}${l.amount.toLocaleString()}</span>
+            </div>`;
+          }).join('')
+        : `<div class="text-xs text-center py-4" style="color: var(--text-muted)">Hali kirim yoki chiqimlar yo‘q</div>`;
     }
     function renderVault() {
       const v = state.retakeVault;
@@ -2764,9 +2831,11 @@
             try {
               fbApplyingRemote = true;
               const remote = JSON.parse(snap.data().payload);
-              state = { ...createSeedState(), ...remote };
+              state = { ...createSeedState(), ...remote, freshStartZeroed: !!remote.freshStartZeroed };
+              const didReset = applyFreshZeroReset(state);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
+              if (didReset && fbSaveFn) fbSaveFn(state);
             } catch (e) {
             } finally {
               fbApplyingRemote = false;
