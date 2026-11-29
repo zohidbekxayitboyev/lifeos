@@ -715,7 +715,7 @@
       <div id="sec-vault" class="hud-card hud-brackets p-4 sm:p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>💰</span><span id="vaultGoalTitle">Retake &amp; Moliyaviy Maqsad</span></h2>
+            <h2 class="text-base sm:text-lg font-bold flex items-center gap-2"><span>💰</span><span id="vaultGoalTitle">Moliyaviy Maqsad</span></h2>
             <p class="text-xs mt-0.5" style="color: var(--text-secondary)">Jamg‘arma progressi va kirim-chiqimlar tarixi</p>
           </div>
           <button onclick="openVaultConfigModal()" class="btn-glass px-3 py-1.5 text-xs font-semibold">⚙️ Maqsadni tahrirlash</button>
@@ -1331,7 +1331,7 @@
           { id: 'b2', name: 'Calculus 2', subtitle: 'Integrals & Series Boss', hp: 85, maxHp: 100, rewardCoins: 180, rewardXp: 220, hits: [{ note: 'Substitution method', dmg: 15, date: daysOffsetKey(-2) }] }
         ],
         retakeVault: {
-          goalName: 'Retake & Moliyaviy Maqsad',
+          goalName: 'Moliyaviy Maqsad',
           currency: 'UZS',
           target: 3500000,
           current: 0,
@@ -1357,7 +1357,7 @@
         targetState.user.coins = 0;
         targetState.purchases = [];
         targetState.retakeVault = {
-          ...(targetState.retakeVault || { goalName: 'Retake & Moliyaviy Maqsad', currency: 'UZS', target: 3500000 }),
+          ...(targetState.retakeVault || { goalName: 'Moliyaviy Maqsad', currency: 'UZS', target: 3500000 }),
           current: 0,
           logs: []
         };
@@ -1381,6 +1381,9 @@
             user: { ...seed.user, ...(parsed.user || {}) },
             earlyBirdFlow: { ...seed.earlyBirdFlow, ...(parsed.earlyBirdFlow || {}) }
           };
+          if (state.retakeVault?.goalName === 'Retake & Moliyaviy Maqsad') {
+            state.retakeVault.goalName = 'Moliyaviy Maqsad';
+          }
           if (applyFreshZeroReset(state)) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           }
