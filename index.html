@@ -395,10 +395,12 @@
               <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-md accent-bg-soft accent-text font-semibold">M1</span>
             </div>
             <div class="flex items-center gap-2 mt-0.5 sm:mt-1">
-              <span id="hdrRankBadge" class="font-mono text-[10px] font-semibold accent-text truncate max-w-[130px] sm:max-w-none">LVL 2 • S.H.I.E.L.D. Agent</span>
+              <span id="hdrRankBadge" class="font-mono text-[10px] font-semibold accent-text truncate max-w-[130px] sm:max-w-none">LVL 0 • Recruit</span>
               <div class="hidden sm:block w-20 h-1.5 rounded-full overflow-hidden" style="background: var(--surface-subtle);">
-                <div id="hdrXpBar" class="h-full accent-bar rounded-full transition-all duration-500" style="width: 35%"></div>
+                <div id="hdrXpBar" class="h-full accent-bar rounded-full transition-all duration-500" style="width: 0%"></div>
               </div>
+              <span id="hdrXpText" class="hidden xl:inline font-mono text-[10px] tabular-nums" style="color: var(--text-muted)">0 XP</span>
+            </div>
               <span id="hdrXpText" class="hidden xl:inline font-mono text-[10px] tabular-nums" style="color: var(--text-muted)">420 XP</span>
             </div>
           </div>
@@ -962,7 +964,7 @@
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
           <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2"><span>🌅</span><span class="truncate">Early Bird 2x — Jim Protokol</span></h3>
-          <p class="text-[11px] sm:text-xs mt-0.5" style="color: var(--text-secondary)">05:00–09:00 oralig‘ida 100% ovozsiz uyg‘onish nazorati</p>
+          <p class="text-[11px] sm:text-xs mt-0.5" style="color: var(--text-secondary)">02:00–09:00 oralig‘ida 100% ovozsiz uyg‘onish nazorati</p>
         </div>
         <button onclick="closeEarlyBird()" class="w-8 h-8 rounded-lg btn-glass text-xs shrink-0">✕</button>
       </div>
@@ -1222,7 +1224,8 @@
       measurementId: "G-N79GL91S3T"
     };
     const RANKS = [
-      { minXp: 0, title: 'Recruit', badge: 'LVL 1' },
+      { minXp: 0, title: 'Recruit', badge: 'LVL 0' },
+      { minXp: 100, title: 'Cadet', badge: 'LVL 1' },
       { minXp: 300, title: 'S.H.I.E.L.D. Agent', badge: 'LVL 2' },
       { minXp: 800, title: 'Avenger', badge: 'LVL 3' },
       { minXp: 1600, title: 'Stark Tech Master', badge: 'LVL 4' },
@@ -1331,8 +1334,9 @@
       return {
         version: 4,
         freshStartZeroed: true,
+        xpZeroedV2: true,
         theme: { mode: 'neon-glass', rgb: { r: 16, g: 185, b: 129 }, soundEnabled: true },
-        user: { coins: 0, xp: 420, shields: 1, lunarStreak: 5, earlyBirdDate: null, lastPenaltyCheckDate: null },
+        user: { coins: 0, xp: 0, shields: 1, lunarStreak: 5, earlyBirdDate: null, lastPenaltyCheckDate: null },
         earlyBirdFlow: { stage: 'idle', testMode: false, waitEndsAt: null, checkinEndsAt: null },
         habits: [
           { id: 'h1', emoji: '💪', name: 'Otjimaniya', coins: 15, xp: 20, daysOfWeek: [1,2,3,4,5,6,0], progressive: { enabled: true, base: 15, step: 1, unit: 'ta otjimaniya' }, logs: logs1 },
@@ -1377,6 +1381,7 @@
     }
 
     function applyFreshZeroReset(targetState) {
+      let changed = false;
       if (!targetState.freshStartZeroed) {
         targetState.user.coins = 0;
         targetState.purchases = [];
@@ -1386,9 +1391,14 @@
           logs: []
         };
         targetState.freshStartZeroed = true;
-        return true;
+        changed = true;
       }
-      return false;
+      if (!targetState.xpZeroedV2) {
+        targetState.user.xp = 0;
+        targetState.xpZeroedV2 = true;
+        changed = true;
+      }
+      return changed;
     }
 
     function loadState() {
@@ -1401,6 +1411,7 @@
             ...seed,
             ...parsed,
             freshStartZeroed: !!parsed.freshStartZeroed,
+            xpZeroedV2: !!parsed.xpZeroedV2,
             theme: { ...seed.theme, ...(parsed.theme || {}) },
             user: { ...seed.user, ...(parsed.user || {}) },
             earlyBirdFlow: { ...seed.earlyBirdFlow, ...(parsed.earlyBirdFlow || {}) }
@@ -2168,7 +2179,7 @@
     function resetLaunchControl() { clearInterval(launchInterval); launchRunning = false; launchSecLeft = 900; updateLaunchUI(); }
 
     // ==================== EARLY BIRD 2X (100% SILENT 3-STEP PROTOCOL) ====================
-    function isInEarlyBirdWindow() { const h = new Date().getHours(); return h >= 5 && h < 9; }
+    function isInEarlyBirdWindow() { const h = new Date().getHours(); return h >= 2 && h < 9; }
     function openEarlyBird() {
       document.getElementById('ebTestModeToggle').checked = !!state.earlyBirdFlow.testMode;
       renderEarlyBirdModal();
@@ -2265,7 +2276,7 @@
       const inWin = isInEarlyBirdWindow() || f.testMode;
       document.getElementById('ebWindowText').textContent = isEarlyBirdActiveToday()
         ? '✅ Bugun uchun 2x bonus allaqachon faol!'
-        : (inWin ? '🟢 Uyg‘onish oynasi ochiq (100% jim rejim)' : '🔒 Faqat 05:00–09:00 oralig‘ida (yoki Test rejimini yoqing)');
+        : (inWin ? '🟢 Uyg‘onish oynasi ochiq (100% jim rejim)' : '🔒 Faqat 02:00–09:00 oralig‘ida (yoki Test rejimini yoqing)');
 
       const setInd = (n, active) => {
         const el = document.getElementById(`ebStepInd${n}`);
@@ -2520,49 +2531,6 @@
     function formatRemindLabel(mins) {
       const s = formatRemindShort(mins);
       return s ? `${s} oldin` : '';
-    }
-    function openTaskModal() {
-      document.getElementById('taskDeadline').value = daysOffsetKey(2);
-      document.getElementById('taskDeadlineTime').value = '18:00';
-      document.getElementById('taskRemindBefore').value = '60';
-      openModal('taskModal');
-    }
-    function saveTaskForm(e) {
-      e.preventDefault();
-      state.tasks.unshift({
-        id: uid('t'),
-        title: document.getElementById('taskTitle').value.trim(),
-        questNote: document.getElementById('taskQuest').value.trim(),
-        deadline: document.getElementById('taskDeadline').value,
-        deadlineTime: document.getElementById('taskDeadlineTime').value || '23:59',
-        remindBefore: +document.getElementById('taskRemindBefore').value || 0,
-        notified: false,
-        priority: document.getElementById('taskPriority').value,
-        category: document.getElementById('taskCategory').value.trim() || 'Umumiy',
-        coins: +document.getElementById('taskCoins').value || 25,
-        xp: 30, done: false
-      });
-      e.target.reset(); saveState(); closeModal('taskModal'); renderTasks(); checkDeadlineNotifications();
-    }
-    function toggleTask(id, evt) {
-      const t = state.tasks.find(x => x.id === id);
-      if (!t) return;
-      t.done = !t.done;
-      if (t.done) awardRewards(t.coins, t.xp, evt);
-      else { state.user.coins = Math.max(0, state.user.coins - t.coins); renderHeader(); }
-      saveState(); renderTasks();
-    }
-    function deleteTask(id) { state.tasks = state.tasks.filter(x => x.id !== id); saveState(); renderTasks(); }
-
-    function getTaskDeadlineMs(t) {
-      const timeStr = t.deadlineTime || '23:59';
-      return new Date(`${t.deadline}T${timeStr}:00`).getTime();
-    }
-    function formatRemindLabel(mins) {
-      if (!mins) return '';
-      if (mins >= 1440) return `${Math.round(mins / 1440)} kun oldin`;
-      if (mins >= 60) return `${Math.round(mins / 60)} soat oldin`;
-      return `${mins} daq oldin`;
     }
     function openTaskInCalendar(id) {
       const t = state.tasks.find(x => x.id === id);
@@ -3080,7 +3048,7 @@
             try {
               fbApplyingRemote = true;
               const remote = JSON.parse(snap.data().payload);
-              state = { ...createSeedState(), ...remote, freshStartZeroed: !!remote.freshStartZeroed };
+              state = { ...createSeedState(), ...remote, freshStartZeroed: !!remote.freshStartZeroed, xpZeroedV2: !!remote.xpZeroedV2 };
               const didReset = applyFreshZeroReset(state);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
